@@ -4,6 +4,10 @@ An all-in-one media tracker for Android: films, series, anime, games, books and 
 
 Pre-alpha (versions stay under 1.0).
 
+## Install
+
+**[Download Saga.apk](https://github.com/Sebastian-Cammilli/Saga/raw/main/install/Saga.apk)** on an Android phone (8 or newer), open it, and allow the install if Android asks. Steps and checksum: [install/README.md](install/README.md). It starts empty; installing a newer version keeps your data.
+
 ## What it does
 
 - Track, rate and tick episodes without an account; everything lives on the phone.
