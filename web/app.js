@@ -490,7 +490,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.4";
+  const VERSION = "0.9.5";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -824,6 +824,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.5", ["Saga has moved to github.com/Sebastian-Cammilli/Saga. Updates now come from there, and you can download Saga from its install folder. Nothing to do on your side: this update switches it over."]],
     ["0.9.4", ["Faster: changing a setting no longer rewrites your whole save file (about 8 MB). Saga writes just the change and folds it in later, so taps in Settings and on toggles feel instant.", "Faster lists: long lists and grids skip drawing rows that are off screen, and look-ups by IMDb, TMDB, Steam, ISBN or title use one shared index instead of searching every list each time.", "Faster start: the Doctor Who data (390 KB) loads after the first screen, and only when the Doctor Who tab is on.", "Your website as a cache: when you have a Saga website on your Pi, JustWatch and blu-ray.com answers come through it first. The Pi keeps them 12 hours and gives its last copy when the site is down. On the website, posters are kept on the Pi for 30 days, as WebP when it can."]],
     ["0.9.3", ["Release radar: Saga reads a Google Sheet of release dates kept up to date by AI agents you schedule (or by you): films, series, games, books and manga, 4K and disc editions, Doctor Who. Dates show on each title's, game's and book's page, the next 30 days and moved dates in a Home card, and as notifications if you want. Anyone can set up their own: Settings › Accounts and sync › Release radar has the guide, the agent's instructions and buttons that copy your lists for the agents.",
       "Home: Rate what you finished (what you finished in the last 60 days without a rating; in Saga a rating is what marks it finished) and, once a month, Still going? (what you're watching, playing or reading but haven't touched in two months: Pause, Drop or Keep).",
@@ -1082,11 +1083,11 @@
   ];
   // ---- 0.6.5: is there a newer Saga? The public code says which version is current; the app itself comes from your
   // website's download page (the website's owner puts it there). Checked at most once a day.
-  const UPDATE_URL = "https://raw.githubusercontent.com/Banta02112000/Saga/main/web/app.js";
+  const UPDATE_URL = "https://raw.githubusercontent.com/Sebastian-Cammilli/Saga/main/web/app.js";
   const verNum = v => String(v || "").split(".").map(x => parseInt(x, 10) || 0).reduce((a, x, i) => a + x * Math.pow(1000, 3 - i), 0);
   // 0.6.9.5: updates without installing: Saga downloads its new screens (signed with Saga's key, checked by the app)
   // and uses them from the next start. Only a change to the Android part still needs an APK.
-  const OTA_BASE = "https://raw.githubusercontent.com/Banta02112000/Saga/main/update/";
+  const OTA_BASE = "https://raw.githubusercontent.com/Sebastian-Cammilli/Saga/main/update/";
   async function otaCheck(loud) {
     const info = Native.otaInfo();
     if (!info) return checkUpdate(loud);

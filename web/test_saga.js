@@ -27,7 +27,7 @@ const mock = (seed) => {
     if (/isthereanydeal\.com\/oauth\/token\//.test(url)) return /code=good/.test(body) && /code_verifier=v{48}/.test(body) ? J({ access_token: "tok1", refresh_token: "r1", expires_in: 3600 }) : { status: 400, body: '{"error":"invalid_grant"}' };
     if (/api\.isthereanydeal\.com\/waitlist\/games\/v1/.test(url)) return m === "GET" ? J([]) : { status: 204, body: "" };
     if (/api\.isthereanydeal\.com\/collection\/games\/v1/.test(url)) return { status: 204, body: "" };
-    if (/raw\.githubusercontent\.com\/Banta02112000\/Saga\/main\/web\/app\.js/.test(url)) return { status: 200, body: 'const VERSION = "9.9.9";' };
+    if (/raw\.githubusercontent\.com\/Sebastian-Cammilli\/Saga\/main\/web\/app\.js/.test(url)) return { status: 200, body: 'const VERSION = "9.9.9";' };
     if (/themoviedb\.org\/3\/movie\/949\/recommendations/.test(url)) return J({ results: [{ id: 500, title: "Suggested Film", release_date: "2010-01-01", vote_average: 7.5, vote_count: 400, genre_ids: [80], poster_path: "/s.jpg" }] });
     if (/themoviedb\.org\/3\/movie\/949(\?|$)/.test(url)) return J({ id: 949, title: "Heat", release_date: "1995-12-15", credits: { crew: [{ job: "Director", name: "Ann Director" }], cast: [{ name: "Al Actor" }] }, external_ids: { imdb_id: "tt0113277" } });
     if (/themoviedb\.org\/3\/search\/person/.test(url)) return J({ results: [{ id: 7, name: "Ann Director", popularity: 9, known_for_department: "Directing" }] });
@@ -292,7 +292,7 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
     await A(() => __app.go("home")); await pg.screenshot({ path: `${OUT}/s-light-home.png` });
     await A(() => { __app.setLook("saga_theme", ""); __app.setLook("saga_accent", ""); });
     const wn = await A(() => { __app.db.set("seen_version", "5.4"); __app.whatsNew(false); const t = document.querySelector("#overlay").textContent; window.Saga.close(); return { t: /What's new/.test(t) && /0\.5\.4\.2/.test(t) && /5\.4\.1/.test(t), seen: __app.db.get("seen_version") }; });
-    ok(wn.t && wn.seen === "0.9.4", "what's new after an update: " + JSON.stringify(wn));
+    ok(wn.t && wn.seen === "0.9.5", "what's new after an update: " + JSON.stringify(wn));
     ok(await A(() => { __app.whatsNew(false); return !document.querySelector("#overlay .whatsnew"); }), "what's new shows only once");
     const dw = await A(() => { const tl = Kit.mods.timeline; __app.go("timeline"); const k0 = document.querySelector('[data-action="tlopen"]').dataset.k;
       tl.openStory(k0); document.querySelector('#overlay [data-action="tladd"]').click();
