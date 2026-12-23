@@ -10,7 +10,7 @@ Tailscale network. It's a separate copy: bring your data over with the app's bac
 ## Install
 ```
 sudo mkdir -p /opt/saga && sudo chown $USER /opt/saga
-git clone https://github.com/Banta02112000/Saga /opt/saga/app
+git clone https://github.com/Sebastian-Cammilli/Saga /opt/saga/app
 bash /opt/saga/app/site/install.sh
 sudo tailscale serve --bg --https=8443 http://127.0.0.1:8787
 ```

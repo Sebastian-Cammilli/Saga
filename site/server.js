@@ -284,7 +284,7 @@ async function passOn(spec) {
   for (const h of Object.keys(headers)) if (/^(host|content-length|connection|accept-encoding)$/i.test(h)) delete headers[h];
   // 0.6.9.5: Node's own User-Agent ("node") is turned away by Cloudflare in front of Trakt (403, "denied access"),
   // so a sync from the website never got your watched episodes. The phone sends its own; the website now does too.
-  if (!Object.keys(headers).some(h => /^user-agent$/i.test(h))) headers["User-Agent"] = `Saga/${APP_VERSION} (website; +https://github.com/Banta02112000/Saga)`;
+  if (!Object.keys(headers).some(h => /^user-agent$/i.test(h))) headers["User-Agent"] = `Saga/${APP_VERSION} (website; +https://github.com/Sebastian-Cammilli/Saga)`;
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), local ? 600e3 : 120e3);
   try {
     const m = String(spec.method || "GET").toUpperCase();
