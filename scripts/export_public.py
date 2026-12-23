@@ -19,10 +19,10 @@ SKIP_FILES = {'web/gc-mine.js', 'web/dw-mine.js', 'legacy/assets/gc/mine.js', 'l
 SKIP_EXT = ('.jks', '.keystore', '.apk', '.idsig', '.pyc')
 TEXT_EXT = ('.js', '.html', '.css', '.py', '.sh', '.json', '.md', '.txt', '.xml', '.yml', '.java', '.smali', '.svg')
 
-# clear OUTDIR except its .git
+# clear OUTDIR except its .git, the update bundle (make_ota.py) and the install APK (scripts/publish_apk.py)
 os.makedirs(out, exist_ok=True)
 for n in os.listdir(out):
-    if n == '.git': continue
+    if n in ('.git', 'update', 'install'): continue
     p = os.path.join(out, n)
     shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
 
@@ -80,7 +80,9 @@ for root, dirs, files in os.walk(out):
     for f in files:
         p = os.path.join(root, f)
         try: t = open(p, encoding='utf-8').read()
-        except Exception: continue
+        except Exception:
+            if not f.endswith('.apk'): continue
+            t = open(p, 'rb').read().decode('latin-1')  # APKs are checked too: only the starter build may be published
         tl = t.lower()
         if any(k in t for k in needles) or any(k in tl for k in lower) or (rx and rx.search(t)): bad.append(os.path.relpath(p, out))
 if bad: sys.exit('PERSONAL DATA LEFT IN THE PUBLIC COPY: ' + ', '.join(bad))
