@@ -7,7 +7,7 @@
   const DAY = 864e5;
   const GB = "https://www.googleapis.com/books/v1/volumes";
   const OL = "https://openlibrary.org";
-  const UA = { "User-Agent": "Saga/0.9.5 (+https://github.com/Sebastian-Cammilli/Saga)", Accept: "application/json" };
+  const UA = { "User-Agent": "Saga/0.9.6 (+https://github.com/Sebastian-Cammilli/Saga)", Accept: "application/json" };
   const STATUSES = ["reading", "paused", "want", "read", "dnf"];
   const STATUS_LABEL = { reading: "Reading", paused: "Paused", want: "Want to read", read: "Read", dnf: "Did not finish" };
   const FORMATS = ["Paper", "Ebook", "Audio"];
