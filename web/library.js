@@ -75,15 +75,43 @@ const epKey = (s, e) => `${s}:${e}`;
       this.logLines = 0;
       if (persist && persist.loadLog) { try { for (const l of String(persist.loadLog() || "").split("\n")) { if (!l) continue; let x; try { x = JSON.parse(l); } catch (e) { continue; } // a torn last line
         if (!Array.isArray(x)) continue; if (x[0] === "@ob+") { if (Array.isArray(x[1])) this.outbox.push(...x[1]); } else if (x[1] === null) delete this.items[x[0]]; else if (x[1] && typeof x[1] === "object") this.items[x[0]] = x[1]; this.logLines++; } } catch (e) { /* no log */ } }
+      // 0.9.6: on the phone the episode lists (half the file, and they rarely change) live in episodes.json; a list kept in
+      // library.json itself (an older version, the background job, a website copy) wins, and is moved over at the next write
+      this._eplSaved = new Map();
+      if (persist && persist.loadEpisodes) {
+        let E = {}; try { const j = JSON.parse(persist.loadEpisodes() || "{}"); E = (j && j.eps) || {}; } catch (e) { /* missing or torn: lists are fetched again */ }
+        for (const k in this.items) { const it = this.items[k]; if (it && it.epl == null && Array.isArray(E[k])) { it.epl = E[k]; this._eplSaved.set(k, it.epl); } }
+        for (const k in E) if (!this._eplSaved.has(k)) { this._eplStale = true; break; } // a list for a title that's gone or has its own: the file needs writing
+      }
       for (const k in this.items) { this.items[k] = blank(this.items[k]); settleShow(this.items[k]); }
     }
+    // 0.9.6: the library without its episode lists (what library.json holds on the phone), and the lists on their own
+    storeJSON() { const items = {}; for (const k in this.items) { const it = this.items[k]; if (it && it.epl) { const c = Object.assign({}, it); delete c.epl; items[k] = c; } else items[k] = it; }
+      return { v: 1, app: "library", items, adopted: this.adopted, outbox: this.outbox.slice(-2000) }; }
+    itemStore(it) { if (!it || !it.epl) return it; const c = Object.assign({}, it); delete c.epl; return c; }
+    episodesDirty() {
+      if (this._eplStale) return true;
+      let n = 0;
+      for (const k in this.items) { const e = this.items[k].epl; if (e) { n++; if (this._eplSaved.get(k) !== e) return true; } }
+      for (const [k, v] of this._eplSaved) if (!v || !this.items[k] || this.items[k].epl !== v) return true;
+      return n !== this._eplSaved.size;
+    }
+    episodesJSON() { const eps = {}; for (const k in this.items) if (this.items[k].epl) eps[k] = this.items[k].epl; return { v: 1, app: "episodes", eps }; }
+    episodesSaved(snap) { this._eplSaved = new Map(Object.entries(snap.eps)); this._eplStale = false; }
     // every finished, ended series out of Watching; returns how many moved
     settleAll() { let n = 0; for (const it of this.all()) if (settleShow(it)) n++; return n; }
     toJSON() { return { v: 1, app: "library", items: this.items, adopted: this.adopted, outbox: this.outbox.slice(-2000) }; }
     // changes to send to Trakt (two-way sync); only titles with an IMDb or TMDB id can be sent
     q(it, ev) { if (it && (it.imdb || it.tmdb)) this.outbox.push(Object.assign({ id: it.id, type: it.type, ts: Date.now() }, ev)); }
     rate(it, v) { it.rating = Math.max(0, Math.min(10, v | 0)); it.ratedHere = 1; it.updated = Date.now(); this.q(it, { op: "rate", v: it.rating }); }
-    save() { if (this.persist) this.persist.save(JSON.stringify(this.toJSON())); }
+    save() {
+      if (!this.persist) return;
+      if (this.persist.saveEpisodes) { // 0.9.6: the lists first, then the library without them
+        if (this.episodesDirty()) { const e = this.episodesJSON(); this.persist.saveEpisodes(JSON.stringify(e)); this.episodesSaved(e); }
+        this.persist.save(JSON.stringify(this.storeJSON())); return;
+      }
+      this.persist.save(JSON.stringify(this.toJSON()));
+    }
     all() { return Object.values(this.items); }
     get(id) { return this.items[id] || null; }
     // For big imports (10,000+ ratings): look-ups by id and title through maps instead of scanning the whole library each time.

@@ -55,7 +55,7 @@
     try {
       if (!window.Lib) return "";
       const L = window.Lib;
-      const lib = new L.Library({ load: () => A.load("library.json"), save: t => A.save("library.json", t) });
+      const lib = new L.Library({ load: () => A.load("library.json"), save: t => A.save("library.json", t), loadEpisodes: () => A.load("episodes.json") }); // 0.9.6: lists kept apart; this job writes them back into library.json, the app moves them out again
       const shows = L.stale(lib).slice(0, 12);
       if (!shows.length && !(db.get("token") && lib.outbox.length)) return "";
       const opt = { tmdbKey: db.get("tmdb_key"), lang: (() => { try { return JSON.parse(window.Banta.read("features.json") || "{}").lang === "it" ? "it" : "en"; } catch (e) { return "en"; } })(), country: db.get("region", "IT") };

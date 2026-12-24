@@ -9,6 +9,8 @@
   // they last agreed is sent; the server merges it entry by entry (site/merge.js) and both keep the result.
   const WEB_FILES = ["canonsync.json", "library.json", "games.json", "books.json", "dw.json", "music.json", "keys.json"];
   const fileStamp = t => (t ? t.length + ":" + t.slice(-24) : "");
+  // 0.9.6: on the phone library.json leaves out the episode lists (episodes.json): the website gets the whole library
+  const loadN = n => (n === "library.json" && A.libText ? A.libText() : A.Native.load(n));
   let webSyncing = false, webSyncT = null;
   // its own small file, so keeping track doesn't itself change the synced files
   const WS = { get: () => { try { return JSON.parse(A.Native.load("web_sync.json") || "{}") || {}; } catch (e) { return {}; } }, set: o => A.Native.save("web_sync.json", JSON.stringify(Object.assign(WS.get(), o))) };
@@ -226,12 +228,12 @@
       // the two disagree) the whole file goes, as before. A copy of everything is kept before the first one.
       const SE = window.SagaEntries, v2 = !!(mj.sync2 && SE), S2 = (WS.get().v2) || {};
       if (v2 && !WS.get().v2) { try { A.snapshot("before the website sync that sends only changes"); } catch (e) { /* no copy */ } }
-      const saveV2 = async (n, rev, h) => { try { S2[n] = { rev, h: h || (SE.hashesAsync ? await SE.hashesAsync(n, SE.split(n, JSON.parse(A.Native.load(n) || "{}"))) : SE.hashes(n, SE.split(n, JSON.parse(A.Native.load(n) || "{}")))) }; WS.set({ v2: S2 }); } catch (e) { A.logError("website sync", n + ": " + e.message); } };
+      const saveV2 = async (n, rev, h) => { try { S2[n] = { rev, h: h || (SE.hashesAsync ? await SE.hashesAsync(n, SE.split(n, JSON.parse(loadN(n) || "{}"))) : SE.hashes(n, SE.split(n, JSON.parse(loadN(n) || "{}")))) }; WS.set({ v2: S2 }); } catch (e) { A.logError("website sync", n + ": " + e.message); } };
       for (const n of WEB_FILES) {
         // 0.6.9.6: keys.json is made here when you send your keys (from the phone's encrypted store, never a file here)
         if (n === "keys.json" && !KEYS_OUT()) continue;
         if (v2 && n !== "keys.json" && S2[n] && S2[n].rev != null) {
-          const local = A.Native.load(n) || "";
+          const local = loadN(n) || "";
           if (local) {
             await A.C.breathe(0);
             // 0.7.8: worked out a few milliseconds at a time, so the screen stays free
@@ -251,14 +253,14 @@
                 sent++;
                 if ((j.changes || []).length) { applyWebFile(n, JSON.stringify(SE.join(m))); got++; changedHere.push(n); }
                 await saveV2(n, j.rev, hNow);
-                last[n] = { local: fileStamp(A.Native.load(n) || ""), server: null }; WS.set({ state: last });
+                last[n] = { local: fileStamp(loadN(n) || ""), server: null }; WS.set({ state: last });
                 continue;
               }
               A.logError("website sync", `${n}: phone and website disagreed after sending changes; the whole file is compared instead`);
             }
           }
         }
-        const local = n === "keys.json" ? keysText() : A.Native.load(n) || "";
+        const local = n === "keys.json" ? keysText() : loadN(n) || "";
         const st = last[n] || {}, srv = man[n] && man[n].sha256;
         if (local && fileStamp(local) === st.local && (!srv || srv === st.server)) continue;
         if (!local && !srv) continue;
@@ -268,7 +270,7 @@
         const j = JSON.parse(r.body);
         sent++;
         if (j.text !== local) { applyWebFile(n, j.text); got++; changedHere.push(n); }
-        last[n] = { local: fileStamp((n === "keys.json" ? keysText() : A.Native.load(n)) || j.text), server: j.sha256 }; // what's on the phone now, as the phone wrote it
+        last[n] = { local: fileStamp((n === "keys.json" ? keysText() : loadN(n)) || j.text), server: j.sha256 }; // what's on the phone now, as the phone wrote it
         WS.set({ state: last });
         if (v2 && j.rev != null && n !== "keys.json") await saveV2(n, j.rev);
       }

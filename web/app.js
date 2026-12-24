@@ -304,7 +304,7 @@
     return (window.SagaSources ? window.SagaSources.html() : "") + freezesHtml() + (rows.length ? `<table class="small" style="width:100%;border-collapse:collapse"><tr class="muted"><td>Screen</td><td>Opened</td><td>Usual</td><td>Slowest</td></tr>${rows.map(([k, x]) => `<tr style="border-top:1px solid var(--line)"><td>${esc(k)}</td><td>${fmt(x.n)}</td><td>${Math.round(x.sum / x.n)} ms</td><td>${Math.round(x.max)} ms</td></tr>`).join("")}</table>` : `<p class="small muted" style="margin:0">Nothing measured yet: open a few screens.</p>`);
   }
   // 0.9.3: how big each saved file is, and the screen update in use (or the one turned off after failing to start)
-  const storeSizes = () => { const l = []; for (const n of ["canonsync.json", "settings.log", "library.json", "games.json", "books.json", "dw.json", "cache.json", "tmdb.json"]) { try { const t = Native.load(n); if (t) l.push(`${n} ${t.length > 1048576 ? (t.length / 1048576).toFixed(1) + " MB" : Math.round(t.length / 1024) + " KB"}`); } catch (e) { /* not there */ } } return l.length ? `Saved files: ${l.join(", ")}\n` : ""; };
+  const storeSizes = () => { const l = []; for (const n of ["canonsync.json", "settings.log", "library.json", "episodes.json", "games.json", "books.json", "dw.json", "cache.json", "tmdb.json"]) { try { const t = Native.load(n); if (t) l.push(`${n} ${t.length > 1048576 ? (t.length / 1048576).toFixed(1) + " MB" : Math.round(t.length / 1024) + " KB"}`); } catch (e) { /* not there */ } } return l.length ? `Saved files: ${l.join(", ")}\n` : ""; };
   const otaLine = () => { const o = Native.otaInfo(); if (!o) return ""; return `Screen update: ${o.active ? `bundle ${o.active}` : "the app's own screens"} (app ${o.apk || "?"}${o.disabled ? `; turned off after it failed to start: ${o.disabled}` : ""})\n`; };
   const diagText = () => `Saga ${VERSION} speed on ${navigator.userAgent.replace(/.*\(([^)]*)\).*/, "$1")}, ${innerWidth}x${innerHeight}\n` + Object.entries(diagR).map(([k, x]) => `${k}: ${x.n}x, usual ${Math.round(x.sum / x.n)} ms, slowest ${Math.round(x.max)} ms`).join("\n") + "\nFreezes over 0.2 s, longest first:\n" + (FZ.list.length ? FZ.list.slice(0, 20).map(x => `${new Date(x.at).toISOString().slice(0, 16)} ${x.ms} ms ${x.v}: ${x.what}${x.hidden ? " (IMDb page open)" : ""}`).join("\n") : "none") + "\n" + (window.SagaSources ? window.SagaSources.text() + "\n" : "") + storeSizes() + otaLine() + errLog().filter(x => /SLOW/.test(x.m)).slice(-10).map(x => `${new Date(x.at).toISOString()} ${x.m}`).join("\n");
   // tidy.js: what it uses from here, and what it gives back
@@ -437,6 +437,7 @@
   let P_website$ = null;
   function P_website() { return P_website$ || (P_website$ = SagaParts.website(A_website)); }
   const A_website = ({
+    get libText() { return libText; },
     get C() { return C; },
     get VERSION() { return VERSION; },
     get Native() { return Native; },
@@ -490,7 +491,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.5";
+  const VERSION = "0.9.6";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -824,6 +825,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.6", ["Lighter saves: the episode lists of your series (about half of the library file) are now kept in a file of their own and written only when a list changes. Ticking an episode, rating or changing a status writes the rest, which is half the size. Backups and your website still get the whole library."]],
     ["0.9.5", ["Saga has moved to github.com/Sebastian-Cammilli/Saga. Updates now come from there, and you can download Saga from its install folder. Nothing to do on your side: this update switches it over."]],
     ["0.9.4", ["Faster: changing a setting no longer rewrites your whole save file (about 8 MB). Saga writes just the change and folds it in later, so taps in Settings and on toggles feel instant.", "Faster lists: long lists and grids skip drawing rows that are off screen, and look-ups by IMDb, TMDB, Steam, ISBN or title use one shared index instead of searching every list each time.", "Faster start: the Doctor Who data (390 KB) loads after the first screen, and only when the Doctor Who tab is on.", "Your website as a cache: when you have a Saga website on your Pi, JustWatch and blu-ray.com answers come through it first. The Pi keeps them 12 hours and gives its last copy when the site is down. On the website, posters are kept on the Pi for 30 days, as WebP when it can."]],
     ["0.9.3", ["Release radar: Saga reads a Google Sheet of release dates kept up to date by AI agents you schedule (or by you): films, series, games, books and manga, 4K and disc editions, Doctor Who. Dates show on each title's, game's and book's page, the next 30 days and moved dates in a Home card, and as notifications if you want. Anyone can set up their own: Settings › Accounts and sync › Release radar has the guide, the agent's instructions and buttons that copy your lists for the agents.",
@@ -2475,7 +2477,10 @@
   const LIBLOG = "library.log", libLogOn = !!(Native.canAppend && Native.parts);
   let libLogN = 0, libLogBytes = 0, libDirtyAll = false, libObLen = 0;
   const libDirtyIds = new Set();
-  const libPersist = { load: () => Native.load("library.json"), save: t => Native.save("library.json", t), loadLog: libLogOn ? () => Native.load(LIBLOG) : null };
+  // 0.9.6: on the phone the episode lists go to episodes.json, written only when a list changed (library.js storeJSON)
+  const EPF = "episodes.json", eplSplit = !window.__sagaWeb && !!Native.parts;
+  const libPersist = { load: () => Native.load("library.json"), save: t => Native.save("library.json", t), loadLog: libLogOn ? () => Native.load(LIBLOG) : null,
+    loadEpisodes: eplSplit ? () => Native.load(EPF) : null, saveEpisodes: eplSplit ? t => Native.save(EPF, t) : null };
   const lib = new L.Library(libPersist);
   libLogN = lib.logLines || 0; libObLen = lib.outbox.length;
   if (libLogN) setTimeout(() => { libDirtyAll = true; libWrite(); }, 3000); // changes kept in the log last time: into the file now
@@ -2538,9 +2543,9 @@
   function libWrite(sync) {
     clearTimeout(libTimer); libTimer = null; libLast = Date.now(); libJobDirty = false;
     // 0.7.3: only these titles changed: one line each (not while a full write is still on its way)
-    if (sync !== true && libLogOn && !libDirtyAll && libDirtyIds.size && !libBusy && libLogN < 500 && libLogBytes < 1.5e6 && lib.outbox.length >= libObLen) {
+    if (sync !== true && libLogOn && !libDirtyAll && libDirtyIds.size && !libBusy && libLogN < 500 && libLogBytes < 1.5e6 && lib.outbox.length >= libObLen && !(eplSplit && lib.episodesDirty())) {
       let t = "";
-      for (const id of libDirtyIds) t += JSON.stringify([id, lib.items[id] || null]) + "\n";
+      for (const id of libDirtyIds) t += JSON.stringify([id, eplSplit ? lib.itemStore(lib.items[id] || null) : lib.items[id] || null]) + "\n";
       if (lib.outbox.length > libObLen) t += JSON.stringify(["@ob+", lib.outbox.slice(libObLen)]) + "\n";
       try { Native.append(LIBLOG, t); libLogN += libDirtyIds.size; libLogBytes += t.length; libObLen = lib.outbox.length; libDirtyIds.clear(); return; }
       catch (e) { logError("save", "library log: " + e.message); } // the whole file instead
@@ -2548,12 +2553,17 @@
     libDirtyAll = false; libDirtyIds.clear(); libObLen = lib.outbox.length;
     if (sync !== true && Native.parts) { // built and handed over in pieces: the screen stays free
       const gen = ++libGen; libBusy = true;
-      C.jsonParts(lib.toJSON()).then(parts => (gen === libGen ? Native.saveParts("library.json", parts, () => gen === libGen) : false))
+      const eps = eplSplit && lib.episodesDirty() ? lib.episodesJSON() : null; // the lists first, then the library without them
+      (eps ? C.jsonParts(eps).then(parts => (gen === libGen ? Native.saveParts(EPF, parts, () => gen === libGen) : false)).then(ok => { if (ok) lib.episodesSaved(eps); return ok; }) : Promise.resolve(true))
+        .then(ok => (ok && gen === libGen ? C.jsonParts(eplSplit ? lib.storeJSON() : lib.toJSON()) : null))
+        .then(parts => (parts && gen === libGen ? Native.saveParts("library.json", parts, () => gen === libGen) : false))
         .then(ok => { if (ok) { libStamp = null; if (libLogOn && libLogN) libLogClear(); } }, () => {}).then(() => { if (gen === libGen) libBusy = false; });
       return;
     }
     libGen++; libBusy = false;
-    if (!sync && Native.later) { Native.saveLater("library.json", JSON.stringify(lib.toJSON())); libStamp = null; if (libLogOn && libLogN) libLogClear(); return; }
+    if (!sync && Native.later) {
+      if (eplSplit && lib.episodesDirty()) { const eps = lib.episodesJSON(); Native.saveLater(EPF, JSON.stringify(eps)); lib.episodesSaved(eps); }
+      Native.saveLater("library.json", JSON.stringify(eplSplit ? lib.storeJSON() : lib.toJSON())); libStamp = null; if (libLogOn && libLogN) libLogClear(); return; }
     lib.save();
     if (libLogOn && libLogN) libLogClear();
     libStamp = window.Android && Android.stamp ? String(Android.stamp("library.json") || "") : "";
@@ -2562,6 +2572,17 @@
   const libOwnStamp = () => { if (libStamp === null) libStamp = Native.ownStamp("library.json"); return libStamp; };
   let libJobDirty = false;
   const libPending = () => !!libTimer || libBusy || libJobDirty;
+  // 0.9.6: the whole library as one text, episode lists included (what the website keeps); on the phone the file itself
+  // lacks the lists. Kept while nothing changed, so a sync that reads it five times builds it once.
+  let libTextMemo = null;
+  const libText = () => {
+    if (!eplSplit) return Native.load("library.json") || "";
+    const key = libLast + "|" + libLogN + "|" + Object.keys(lib.items).length;
+    if (!libPending() && libTextMemo && libTextMemo.key === key && libTextMemo.items === lib.items) return libTextMemo.t;
+    const t = JSON.stringify(lib.toJSON());
+    libTextMemo = libPending() ? null : { key, items: lib.items, t };
+    return t;
+  };
   function libSave(ids) {
     dataVer++;
     if (ids && libLogOn) for (const id of [].concat(ids)) libDirtyIds.add(id); else libDirtyAll = true;
@@ -4080,7 +4101,7 @@
     if (libPending()) libWrite(true); // our own unsaved changes first, so they're never taken for the background job's
     if (db.reload()) { invalidate(); ui.report = db.get("last_report", ui.report); }
     const ls = window.Android && Android.stamp ? String(Android.stamp("library.json") || "") : "";
-    if (ls && ls !== libOwnStamp()) { libStamp = ls; const fresh = new L.Library({ load: () => Native.load("library.json"), loadLog: libPersist.loadLog }); lib.items = fresh.items; lib.adopted = fresh.adopted; lib.outbox = fresh.outbox; libObLen = lib.outbox.length; libMirror(); }
+    if (ls && ls !== libOwnStamp()) { libStamp = ls; const fresh = new L.Library({ load: () => Native.load("library.json"), loadLog: libPersist.loadLog, loadEpisodes: libPersist.loadEpisodes }); lib.items = fresh.items; lib._eplSaved = fresh._eplSaved; lib._eplStale = fresh._eplStale; lib.adopted = fresh.adopted; lib.outbox = fresh.outbox; libObLen = lib.outbox.length; libMirror(); }
     try { const gs = Android.stamp("games.json"); if (gs && gs !== ui.gStamp) { if (ui.gStamp) { const t = Native.load("games.json"); if (t) games.fromJSON(JSON.parse(t)); } ui.gStamp = gs; } } catch (e) { /* not in the app */ }
     try { const bs = Android.stamp("books.json"); if (bs && bs !== ui.bStamp) { if (ui.bStamp) { const t = Native.load("books.json"); if (t) books.fromJSON(JSON.parse(t)); } ui.bStamp = bs; } } catch (e) { /* not in the app */ }
     applyPending();
