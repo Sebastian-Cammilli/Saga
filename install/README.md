@@ -1,4 +1,4 @@
-# Install Saga 0.9.5
+# Install Saga 0.9.6
 
 **[Download Saga.apk](https://github.com/Sebastian-Cammilli/Saga/raw/main/install/Saga.apk)** (1.4 MB)
 
@@ -8,4 +8,4 @@
 
 Installing a newer version over an older one keeps your data. Saga also updates itself: Settings › About › Check for updates.
 
-SHA-256: `2b33ec78f158c9b8bf951f7f5679f447b30253630fe8db140c5bf6f63f1624a3`
+SHA-256: `c6760230bdec5bb897ffa79ff8416ec35eff16ef721d15e35e947186b9259976`
