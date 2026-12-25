@@ -938,3 +938,6 @@ P += [
   (r"about (\d+) h · estimated from your other games \(Edit to set your own\)", "circa $1 h · stima dai tuoi altri giochi (Modifica per mettere la tua)"),
   (r"(\d+) release rows, read (.+)", "$1 righe di uscite, lette $2"), (r"Couldn't read it: (.+)", "Non sono riuscita a leggerlo: $1"),
 ]
+D.update({
+  "Using this app's own sheet (paste another to change)": "Uso il foglio di questa app (incolla un altro link per cambiarlo)",
+})
