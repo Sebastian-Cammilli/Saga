@@ -102,7 +102,18 @@
   const linkSet = () => !!link();
 
   async function fetchNow(now = Date.now()) {
-    const a = A(), url = csvUrl(link());
+    const r = await fetchFrom(link(), now);
+    // 0.9.7: a link of your own that can't be read (a sheet made private, an older built-in link that Settings saved)
+    // gives way to this build's own link; when that one works, Settings goes back to using it
+    const p = preset();
+    if (!r.ok && r.error !== "no link" && p && p !== link()) {
+      const r2 = await fetchFrom(p, now);
+      if (r2.ok) { A().db.set("radar_url", ""); return r2; }
+    }
+    return r;
+  }
+  async function fetchFrom(src, now) {
+    const a = A(), url = csvUrl(src);
     if (!url) return { ok: false, error: "no link" };
     const r = await a.Native.http("GET", url, { headers: { Accept: "text/csv,*/*" } });
     a.db.set("radar_at", String(now));
@@ -209,7 +220,7 @@
     const a = A(), at = +a.db.get("radar_at", "0"), err = a.db.get("radar_err", ""), n = rows().length;
     return `<section class="stack"><h2 id="radar">Release radar</h2>
       <p class="small muted">A Google Sheet of release dates (cinema, streaming, digital, disc, in any country) kept up to date by an AI agent you schedule, or by hand. Saga reads it once a day and shows the dates on each title's page and in a Home card.</p>
-      <label class="field"><span>Link to your sheet</span><input type="url" data-setting="radar_url" value="${esc(link())}" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off"></label>
+      <label class="field"><span>Link to your sheet</span><input type="url" data-setting="radar_url" value="${esc(String(A().db.get("radar_url", "") || ""))}" placeholder="${preset() ? "Using this app's own sheet (paste another to change)" : "https://docs.google.com/spreadsheets/d/…"}" autocomplete="off"></label>
       <p class="small muted" style="margin-top:-4px">Share the sheet with <b>Anyone with the link</b> as Viewer and paste its address, or use File › Share › Publish to web (the Releases tab, as CSV). Either way, anyone who has the link can read the list.</p>
       <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-action="radarcheck">Read it now</button><button class="btn quiet small" data-action="radarguide">Set up your own radar</button>${n ? `<button class="btn quiet small" data-action="radarsheet">All dates</button>` : ""}</div>
       ${linkSet() ? `<p class="small ${err ? "" : "muted"}">${err ? `Couldn't read it: ${esc(err)}` : at ? `${n} release rows, read ${esc(new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}` : "Not read yet"}</p>` : ""}

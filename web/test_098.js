@@ -160,6 +160,18 @@ const CSV = (moved) => [
   if (r.ok || !/anyone with the link/.test(r.error)) throw new Error("not shared: " + JSON.stringify(r));
   if (await pg.evaluate(() => window.SagaRadar.rows().length) !== 8) throw new Error("a failed read keeps the rows");
   console.log("ok  a sheet that isn't shared: a plain message, and the last rows are kept");
+  // 8. 0.9.7: a saved link that can't be read gives way to the build's own link, and Settings goes back to using it
+  r = await pg.evaluate(async (csvOk) => {
+    window.CANONSYNC_PRESET = Object.assign(window.CANONSYNC_PRESET || {}, { radarUrl: "https://docs.google.com/spreadsheets/d/1BuiltInSharedCopyForTheTest0123456789xy/edit" });
+    const N = window.__app.Native; window.__asked = [];
+    N.http = async (m, u) => { window.__asked.push(u); return { status: 200, headers: {}, body: /BuiltInSharedCopy/.test(u) ? csvOk : "<!DOCTYPE html><html><body>Sign in</body></html>" }; };
+    window.__app.db.set("radar_url", "https://docs.google.com/spreadsheets/d/1OldPrivateSheetSavedBySettings0123456/edit");
+    const res = await window.SagaRadar.fetchNow();
+    return { ok: res.ok, rows: res.rows, saved: window.__app.db.get("radar_url", ""), asked: window.__asked.map(u => /BuiltIn/.test(u) ? "built-in" : "saved"),
+      field: (window.SagaRadar.settingsHtml().match(/data-setting="radar_url" value="([^"]*)"/) || [])[1] };
+  }, CSV(false));
+  if (!r.ok || r.saved !== "" || r.asked.join() !== "saved,built-in" || r.field !== "") throw new Error("fallback to the built-in link: " + JSON.stringify(r));
+  console.log("ok  a saved link that can't be read: the build's own sheet is read instead, and Settings goes back to it");
   if (errs.length) throw new Error("page errors: " + errs.join(" | "));
   console.log("ALL OK");
   await browser.close(); srv.close();

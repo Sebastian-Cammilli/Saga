@@ -491,7 +491,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.6";
+  const VERSION = "0.9.7";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -825,6 +825,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.7", ["The release radar reads a shared copy of the radar sheet: only its Releases tab, refreshed every day after the agents have run, while your full sheet stays private.", "If the sheet link saved in Settings can no longer be read, Saga uses this build's own sheet instead, and Settings goes back to it. The Settings box now stays empty while the built-in sheet is in use, so it isn't saved by accident."]],
     ["0.9.6", ["Lighter saves: the episode lists of your series (about half of the library file) are now kept in a file of their own and written only when a list changes. Ticking an episode, rating or changing a status writes the rest, which is half the size. Backups and your website still get the whole library."]],
     ["0.9.5", ["Saga has moved to github.com/Sebastian-Cammilli/Saga. Updates now come from there, and you can download Saga from its install folder. Nothing to do on your side: this update switches it over."]],
     ["0.9.4", ["Faster: changing a setting no longer rewrites your whole save file (about 8 MB). Saga writes just the change and folds it in later, so taps in Settings and on toggles feel instant.", "Faster lists: long lists and grids skip drawing rows that are off screen, and look-ups by IMDb, TMDB, Steam, ISBN or title use one shared index instead of searching every list each time.", "Faster start: the Doctor Who data (390 KB) loads after the first screen, and only when the Doctor Who tab is on.", "Your website as a cache: when you have a Saga website on your Pi, JustWatch and blu-ray.com answers come through it first. The Pi keeps them 12 hours and gives its last copy when the site is down. On the website, posters are kept on the Pi for 30 days, as WebP when it can."]],
