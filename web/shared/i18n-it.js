@@ -1502,7 +1502,8 @@ window.BANTA_IT = {
 "Not rated": "Senza voto",
 "Every episode so far": "Tutti gli episodi finora",
 "At the last page": "All'ultima pagina",
-"Add a TMDB key (optional)": "Aggiungi una chiave TMDB (facoltativa)"
+"Add a TMDB key (optional)": "Aggiungi una chiave TMDB (facoltativa)",
+"Using this app's own sheet (paste another to change)": "Uso il foglio di questa app (incolla un altro link per cambiarlo)"
 };
 window.BANTA_IT_PAT = [
 [
