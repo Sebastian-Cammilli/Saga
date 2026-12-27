@@ -100,6 +100,7 @@
       <section class="stack">
         <h2>Gemini (free)</h2>
         ${field("gemini_key", "Gemini API key", { secret: true, hint: "Free from aistudio.google.com (Get API key). Saga only uses free models and paces itself to the free limits; if today's quota runs out it stops and continues tomorrow." })}
+        ${A.db.get("gemini_key") && A.C.geminiKeyRejected && A.C.geminiKeyRejected(A.db.get("gemini_key")) ? `<p class="small" style="color:var(--bad,#c0392b)">Google turned this key down. Saga no longer tries it on its own: AI steps use copy and paste until you paste a new key or Test Gemini key works.</p>` : ""}
         ${field("gemini_model", "Gemini model", { placeholder: "auto", hint: `Leave as auto to use the best free model your key can access${A.db.get("gemini_model_used") ? ` (last used: ${A.esc(A.db.get("gemini_model_used"))})` : ""}.` })}
         <label class="switch"><input type="checkbox" data-setting="gemini_search" ${A.db.get("gemini_search", "0") === "1" ? "checked" : ""}><span>Let Gemini search Google for new announcements (needs a billed project, e.g. your AI Pro credits)</span></label>
         <div class="row wrap"><button class="btn" data-action="testgemini" ${A.ui.job ? "disabled" : ""}>Test Gemini key</button>

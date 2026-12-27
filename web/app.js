@@ -491,7 +491,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.7";
+  const VERSION = "0.9.8";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -825,6 +825,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.8", ["A Gemini key that Google turns down is now remembered on the phone (only a fingerprint of it, never the key). Saga stops trying it on its own: the automatic game details skip it, and AI steps go straight to copy and paste instead of failing first. Settings shows a note under the key. Pasting a new key, or Test Gemini key working, clears it."]],
     ["0.9.7", ["The release radar reads a shared copy of the radar sheet: only its Releases tab, refreshed every day after the agents have run, while your full sheet stays private.", "If the sheet link saved in Settings can no longer be read, Saga uses this build's own sheet instead, and Settings goes back to it. The Settings box now stays empty while the built-in sheet is in use, so it isn't saved by accident."]],
     ["0.9.6", ["Lighter saves: the episode lists of your series (about half of the library file) are now kept in a file of their own and written only when a list changes. Ticking an episode, rating or changing a status writes the rest, which is half the size. Backups and your website still get the whole library."]],
     ["0.9.5", ["Saga has moved to github.com/Sebastian-Cammilli/Saga. Updates now come from there, and you can download Saga from its install folder. Nothing to do on your side: this update switches it over."]],
@@ -1149,6 +1150,9 @@
   // ---- error log: what went wrong, kept on the phone, shown in Settings › Data and about
   const errLog = () => { try { return JSON.parse(localStorage.getItem("saga_errors") || "[]"); } catch (e) { return []; } };
   const where = () => { try { return ui.sec + (ui.sec === "watch" ? "/" + ui.tab : ""); } catch (e) { return ""; } };
+  // 0.9.8: the Gemini key, unless Google already turned it down (core.js geminiKeyRejected): then AI steps go straight
+  // to copy and paste instead of failing first, until the key changes or Settings › Test key passes
+  const gemKey = () => { const k = db.get("gemini_key", ""); return k && !(C.geminiKeyRejected && C.geminiKeyRejected(k)) ? k : ""; };
   function logError(kind, msg) {
     try {
       const l = errLog(), text = String(msg || "").slice(0, 400), last = l[l.length - 1];
@@ -1795,7 +1799,7 @@
   // Runs step 1 or 2 through the API (via "auto") or the Gemini app; an API failure offers the Gemini app for the same step.
   function mvRun(kind, via, only) {
     ui.gemFail = "";
-    if (P_watchtab().aiManual() || !db.get("gemini_key")) via = "app";
+    if (P_watchtab().aiManual() || !gemKey()) via = "app";
     let stopped = false;
     const manual = { label: "Gemini app", call: (prompt, o) => gappAsk(prompt, Object.assign({ note: o.note || (kind === "group" ? "Sorts your titles into multiverses." : "") }, o))
       .catch(e => { if (isCancel(e)) stopped = true; throw e; }) };
@@ -1840,7 +1844,7 @@
 
   function renderMissing() {
     const meds = ["All", "Movie", "TV Series", "Special"];
-    const hasClaude = !!db.get("claude_key"), hasGemini = !!db.get("gemini_key");
+    const hasClaude = !!db.get("claude_key"), hasGemini = !!gemKey();
     const m = mvState(), via = hasGemini && !P_watchtab().aiManual() ? "auto" : "app";
     const step = (n, k, title, sub, done) => `<button class="tool step${done ? " done" : ""}" data-action="mv" data-k="${k}" data-via="${via}" ${ui.job ? "disabled" : ""}>
         <span class="tool-ic">${done ? icon("check") : `<b>${n}</b>`}</span><span class="grow"><b>${title}</b><small>${sub}</small></span>${icon("chev")}</button>`;
@@ -2167,7 +2171,7 @@
     const o = C.watchOrder(db, mv, status(), ui.order.mode);
     const out = o.rows.filter(c => !c.unreleased), have = out.filter(c => c.have && c.state !== "listed").length;
     const x = crossLine(mv, have, out.length);
-    const via = db.get("gemini_key") && !P_watchtab().aiManual() ? "auto" : "app";
+    const via = gemKey() && !P_watchtab().aiManual() ? "auto" : "app";
     $("#overlay").innerHTML = `<div class="scrim bottom" data-action="dismiss"><div class="sheet" role="dialog" aria-modal="true">
       <h3 style="margin:0">${esc(mv)}</h3>
       <p class="small muted" style="margin:2px 0 8px">${fmt(have)} of ${fmt(out.length)} seen${o.rows.length > out.length ? ` (${fmt(o.rows.length - out.length)} not out yet, not counted)` : ""}${x ? ` · ${esc(x.text)} · ${x.pct}% across all tabs` : ""}</p>

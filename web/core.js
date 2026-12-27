@@ -3007,7 +3007,7 @@ TITLES:
 
   async function geminiModels(http, key) {
     const r = await withTimeout(http("GET", `${GEM}/models?pageSize=200`, { headers: { "x-goog-api-key": key } }), 45000, "Google didn't answer within 45 s");
-    if (r.status !== 200) throw gemError(r);
+    if (r.status !== 200) { const e = gemError(r); if (keyTurnedDown(e)) markGeminiKey(key, true); throw e; }
     return (JSON.parse(r.body).models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
       .map(m => String(m.name).replace(/^models\//, ""));
@@ -3049,7 +3049,21 @@ TITLES:
     throw new Error("Gemini: no working model found for this key.");
   }
 
+  // 0.9.8: a key Google turned down (401, or "API key not valid") is remembered on this phone by a short fingerprint,
+  // never the key itself. Saga then stops calling Gemini with it on its own (automatic jobs skip it, AI steps go
+  // straight to copy and paste) until the key in Settings changes or the key test passes.
+  const BADK = "saga_gem_bad";
+  const keyPrint = k => { let h = 5381; const s = String(k || ""); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return s.length + ":" + h.toString(36); };
+  const badStore = () => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; } };
+  let badMem = "";
+  function geminiKeyRejected(key) { if (!key) return false; let v = badMem; try { const ls = badStore(); if (ls) v = ls.getItem(BADK) || ""; } catch (e) { /* memory only */ } return v === keyPrint(key); }
+  function markGeminiKey(key, bad) { badMem = bad ? keyPrint(key) : ""; try { const ls = badStore(); if (ls) { if (bad) ls.setItem(BADK, badMem); else ls.removeItem(BADK); } } catch (e) { /* memory only */ } }
+  const keyTurnedDown = err => !!err && (err.status === 401 || err.reason === "ACCESS_TOKEN_TYPE_UNSUPPORTED" || /API key not valid|API_KEY_INVALID/i.test(String(err.apiMessage || err.message || "")));
   async function geminiCall(http, key, model, prompt, opts = {}) {
+    try { return await geminiCallInner(http, key, model, prompt, opts); }
+    catch (e) { if (keyTurnedDown(e)) markGeminiKey(key, true); throw e; }
+  }
+  async function geminiCallInner(http, key, model, prompt, opts = {}) {
     const search = !!opts.search;
     // JSON mode can't be combined with Google Search, and line-format prompts must not be forced into JSON
     let json = !/^gemma/.test(model) && !search && !/^OUTPUT: plain lines/m.test(prompt);
@@ -3180,6 +3194,7 @@ TITLES:
     const candidates = await geminiCandidates(http, key, wanted);
     const st = { model: candidates[0], candidates, tried: new Set(), onSwitch: () => {} };
     const text = await geminiCallWithFallback(http, key, st, 'Reply with the JSON array ["ok"] and nothing else.');
+    markGeminiKey(key, false); // 0.9.8: a key that passes the test is trusted again
     return { model: st.model, models: candidates.length, reply: String(text).trim().slice(0, 40) };
   }
 
@@ -3968,6 +3983,7 @@ ${blocks.join("\n\n")}`;
     return { id: hashId("goals" + day), title: behind.length ? `Goals: ${behind.length} behind` : "Goals: on track", text: l.map(x => `${x.name}: ${x.done}/${x.total}, ${x.pace.replace(/ · .*/, "")}`).join(" · "), tab: "home" };
   }
   const Core = {
+    geminiKeyRejected, markGeminiKey, keyTurnedDown,
     goalNote, MEDIA, PROFILES, SECRET_RX, norm, parseYear, mediumFromImdb, mediumFromText, ratio, TitleIndex, Store,
     parseCsv, parseImdbText, importImdbCsv, importFranchiseFile, traktEntries, routeTraktFile, storeTrakt, importTraktZip,
     breathe, jsonParts, BUSY: CONFIG_BUSY, consumed, Exclusion, canonStatus, canonStatusAsync, franchiseProgress, isUnreleased, gameCanon, keepImdbEps, canonFrom, upNext, missingCanon, discrepancies, computeStats,
