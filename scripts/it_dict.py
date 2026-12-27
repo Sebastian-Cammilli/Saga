@@ -941,3 +941,6 @@ P += [
 D.update({
   "Using this app's own sheet (paste another to change)": "Uso il foglio di questa app (incolla un altro link per cambiarlo)",
 })
+D.update({
+  "Google turned this key down. Saga no longer tries it on its own: AI steps use copy and paste until you paste a new key or Test Gemini key works.": "Google ha rifiutato questa chiave. Saga non la prova più da sola: i passaggi con l'IA usano il copia e incolla finché non incolli una chiave nuova o «Prova la chiave Gemini» funziona.",
+})
