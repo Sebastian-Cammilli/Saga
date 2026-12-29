@@ -15,7 +15,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'cd "$APP" && /usr/bin/sudo -u "$OWNER" git pull --ff-only && /bin/systemctl restart saga.service'
+ExecStart=/bin/sh -c 'cd "$APP" && /usr/bin/sudo -u "$OWNER" bash site/pull.sh && /bin/systemctl restart saga.service'
 UNIT
     sudo tee /etc/systemd/system/saga-update.timer > /dev/null <<UNIT
 [Unit]

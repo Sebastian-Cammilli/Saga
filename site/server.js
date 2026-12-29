@@ -513,7 +513,8 @@ const handler = isPublic => async (req, res) => {
       if (AUTH && (user || AUTH.owner) !== AUTH.owner) return send(res, 403, '{"error":"only the owner"}');
       const root = path.resolve(__dirname, "..");
       if (!fs.existsSync(path.join(root, ".git"))) return send(res, 200, JSON.stringify({ ok: false, error: "this website wasn't installed with git: update it with site/update.sh" }));
-      return require("child_process").execFile("git", ["pull", "--ff-only"], { cwd: root, timeout: 120000 }, (err, out, errOut) => {
+      // 0.9.9: through site/pull.sh, which moves a copy installed from the old repository to the current one first
+      return require("child_process").execFile("bash", [path.join(__dirname, "pull.sh")], { cwd: root, timeout: 120000 }, (err, out, errOut) => {
         if (err) return send(res, 200, JSON.stringify({ ok: false, error: String(errOut || err.message).trim().slice(0, 400) }));
         let v = ""; try { v = (/const VERSION = "([\d.]+)"/.exec(fs.readFileSync(path.join(WEB, "app.js"), "utf8")) || [])[1] || ""; } catch (e) { /* none */ }
         const same = /Already up to date/i.test(out);
