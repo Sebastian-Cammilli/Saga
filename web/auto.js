@@ -16,7 +16,7 @@
     ["bundle", "Bundle game versions, follow your multiverses", "Remakes, remasters and re-releases join their original (a copy is kept first); games whose series was only guessed join your list's multiverse."],
     ["dupes", "Merge exact duplicates", "Two entries with the same IMDb, TMDB or Steam id become one (a copy is kept first; History › Undo)."],
     ["streamwatch", "Streaming changes on your watchlist", "Once a day up to 15 watchlist films and series are checked again (each about once a week): new on one of your services, gone from it, or leaving soon when JustWatch gives the date."],
-    ["radar", "Release radar", "Reads your release radar sheet once a day (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card."],
+    ["radar", "Release radar", "Reads your release radar sheet every 6 hours and after a sync (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card."],
     ["shelfwait", "Scans waiting for a lookup", "Barcodes the barcode service couldn't look up when you scanned them (its 100 a day used up, or no answer) are looked up again once a day; a notification says what was found."],
     ["shelf4k", "4K for films on your shelf", "Once a week up to 10 films you own only on Blu-ray or DVD are looked up on blu-ray.com's 4K section; a notification when one is out in 4K."],
     ["backupcheck", "Check the weekly copy", "Once a week the newest automatic copy of your data is opened and compared with what you have, so a broken copy is found before you need it."],
@@ -218,7 +218,7 @@
     // 0.9.3: the release radar sheet, once a day
     async function radar(now = Date.now()) {
       if (!on("radar") || typeof window === "undefined" || !window.SagaRadar || !window.SagaRadar.hasLink()) return;
-      if (now - (+db().get("radar_at", "0") || 0) < 20 * 3600e3) return;
+      if (now - (+db().get("radar_at", "0") || 0) < 6 * 3600e3) return; // 0.9.9: every 6 hours (also right after a sync), was 20
       if (paused("Release radar sheet")) { log("radar", "Skipped: the release radar sheet failed 3 times in a row, tried again in a few hours (Speed on this phone)"); return; }
       const r = await window.SagaRadar.daily(now);
       if (r && r.ok && r.changes.length) log("radar", `Release radar: ${r.changes.length} new or moved dates`);

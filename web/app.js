@@ -491,7 +491,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.8";
+  const VERSION = "0.9.9";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -514,7 +514,13 @@
     const A = window.Android || null;
     const pending = new Map();
     let seq = 0, browsing = 0;
-    const settle = (id, fallback) => {
+    // 0.9.9: a large answer (a big Trakt account's watched shows can be 10 MB and more) is taken from the phone in
+    // pieces of 256 KB with a pause between them, so the screen can redraw instead of freezing for the whole copy.
+    // While it happens the freeze recorder names it ("Receiving 12 MB from api.trakt.tv"), see stepOf in runJob.
+    const PIECE = 262144, BIG = 1048576;
+    const gap = () => new Promise(res => setTimeout(res, 0));
+    let receiving = "";
+    const settle = async (id, fallback) => {
       const cb = pending.get(id);
       pending.delete(id);
       let r;
@@ -525,10 +531,24 @@
         else text = A.take(id);
         r = JSON.parse(text);
         // 0.5.7: the body comes as it is, in pieces when large (no escaping, no second parse of a multi-MB text)
-        if (r && r.split === 1) { const len = r.len || 0; if (len > 4000000) { const ps = []; for (let i = 0; i < len; i += 4000000) ps.push(A.takeBodyPart(id, i, i + 4000000)); r.body = ps.join(""); } else r.body = A.takeBody(id); delete r.split; delete r.len; }
+        if (r && r.split === 1) {
+          const len = r.len || 0;
+          if (len > BIG && A.takeBodyPart) {
+            const host = (String(r.url || hostOf.get(id) || "").match(/^https?:\/\/([^/]+)/) || [])[1] || "the internet";
+            receiving = `Receiving ${(len / 1048576).toFixed(len > 10485760 ? 0 : 1)} MB from ${host}`;
+            const ps = [];
+            try { for (let i = 0; i < len;) { const p = A.takeBodyPart(id, i, Math.min(len, i + PIECE)); if (!p) break; ps.push(p); i += p.length; if (i < len) await gap(); } }
+            finally { await gap(); receiving = ""; }
+            r.body = ps.join("");
+          } else if (len > 4000000) { const ps = []; for (let i = 0; i < len; i += 4000000) ps.push(A.takeBodyPart(id, i, i + 4000000)); r.body = ps.join(""); }
+          else r.body = A.takeBody(id);
+          delete r.split; delete r.len;
+        }
       } catch (e) { r = fallback(e); }
+      hostOf.delete(id);
       if (cb) cb(r);
     };
+    const hostOf = new Map();
     window.__httpDone = id => settle(id, e => ({ status: 0, headers: {}, body: "", error: String(e) }));
     // a failed read must say so: an empty answer looks like "you picked nothing" and the import silently does nothing
     window.__pickDone = id => settle(id, e => [{ name: "the file", error: `couldn't read it (${String(e && e.message || e).slice(0, 120)}). If it's very large, try a smaller export` }]);
@@ -567,6 +587,7 @@
           const res = r => res0(counted(url, r, t0));
           const id = "h" + (++seq);
           pending.set(id, res);
+          hostOf.set(id, url);
           A.http(id, method, url, Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join("\n"), body);
         });
       }
@@ -647,6 +668,7 @@
       saveLater: (n, t) => { try { return A && A.saveLater ? A.saveLater(n, t) : A ? A.save(n, t) : (mem[n] = t, true); } catch (e) { logError("save", `${n}: ${e.message}`); return false; } },
       later: !!(A && A.saveLater && A.ownStamp),
       browsing: () => browsing > 0,
+      receiving: () => receiving,
       // 0.5.6: big files go to the phone in pieces, with a pause between pieces, and are written in the background.
       // `still` says whether this save is still the newest one; if not it's dropped.
       parts: !!(A && A.bufAdd && A.saveBuf && A.saveLater && A.ownStamp),
@@ -825,6 +847,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.9", ["Smoother sync: a large answer from Trakt or IMDb (a big account's watched shows can be 10 MB and more) now comes over from the phone in small pieces with pauses in between, so the screen keeps redrawing instead of freezing until it has all arrived. If the screen still pauses, the report now says whether a big answer was being received or read, and from where, even when the label on screen belonged to the other side of the sync.", "Your website follows Saga to its new home on GitHub: when the Pi updates itself (every 6 hours, update.sh or the Update button), a copy installed from the old repository is moved to github.com/Sebastian-Cammilli/Saga first.", "The release radar is read every 6 hours and right after each sync (it was once a day), so new dates from the agents show up sooner. Your website reads the same sheet as the phone: the link that last worked goes along with your other settings."]],
     ["0.9.8", ["A Gemini key that Google turns down is now remembered on the phone (only a fingerprint of it, never the key). Saga stops trying it on its own: the automatic game details skip it, and AI steps go straight to copy and paste instead of failing first. Settings shows a note under the key. Pasting a new key, or Test Gemini key working, clears it."]],
     ["0.9.7", ["The release radar reads a shared copy of the radar sheet: only its Releases tab, refreshed every day after the agents have run, while your full sheet stays private.", "If the sheet link saved in Settings can no longer be read, Saga uses this build's own sheet instead, and Settings goes back to it. The Settings box now stays empty while the built-in sheet is in use, so it isn't saved by accident."]],
     ["0.9.6", ["Lighter saves: the episode lists of your series (about half of the library file) are now kept in a file of their own and written only when a list changes. Ticking an episode, rating or changing a status writes the rest, which is half the size. Backups and your website still get the whole library."]],
@@ -1213,7 +1236,10 @@
     // with the step it happened in, and listed in the report, so a freeze on the phone says where it came from.
     // Shorter hitches (over 0.15 s) are added up per step: many small ones are what makes the screen feel laggy.
     const stalls = [], jank = {}; let beat = Date.now();
-    const stepOf = () => (Native.browsing() ? "IMDb page (hidden browser): " : "") + String(ui.status || name).replace(/\s*\(\d+ s\)$/, "").replace(/\d[\d,.]*/g, "#").slice(0, 60);
+    // 0.9.9: Trakt and IMDb run side by side, so the label on screen can belong to the other one: a big answer being
+    // received, or a big answer being read (C.CONFIG.reading), is named first
+    const stepOf = () => { const rc = Native.receiving ? Native.receiving() : "", rd = (C.CONFIG && C.CONFIG.reading) || "";
+      return (rc ? rc.replace(/[\d.]+ MB/, "# MB") + ": " : rd ? rd + ": " : "") + (Native.browsing() ? "IMDb page (hidden browser): " : "") + String(ui.status || name).replace(/\s*\(\d+ s\)$/, "").replace(/\d[\d,.]*/g, "#").slice(0, 60); };
     try { if (window.Android && window.Android.watchScreen) window.Android.watchScreen(true); } catch (e) { /* older app */ }
     const watch = setInterval(() => { const now = Date.now(), gap = now - beat - 250; beat = now; if (document.hidden || gap > 20000) return; /* 0.5.9: the app asleep (screen off, in the background) is not a hitch */ if (gap > 150) { const k = stepOf(); jank[k] = (jank[k] || 0) + gap; } if (gap > 700) stalls.push([gap, (Native.browsing() ? "IMDb page (hidden browser): " : "") + (ui.status || name)]); }, 250);
     // ticking elapsed time so a slow step never looks frozen

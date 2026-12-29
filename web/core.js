@@ -1387,7 +1387,9 @@
         if (r.status === 404) throw new Error(`Trakt user or list not found: ${path}`);
         if (r.status < 200 || r.status >= 300) throw httpError(r, "Trakt");
         let data;
-        try { data = JSON.parse(r.body || "null"); } catch (e) { throw new Error(`Trakt sent an unreadable answer for ${path} (${String(r.body || "").length} bytes, page ${page})`); }
+        const big = String(r.body || "").length > 1048576; // 0.9.9: named in freeze reports while a big answer is read
+        if (big) CONFIG.reading = `Reading ${(r.body.length / 1048576).toFixed(1)} MB from Trakt (${String(path).split("?")[0]})`;
+        try { data = JSON.parse(r.body || "null"); if (big) { await breathe(0); CONFIG.reading = ""; } } catch (e) { CONFIG.reading = ""; throw new Error(`Trakt sent an unreadable answer for ${path} (${String(r.body || "").length} bytes, page ${page})`); }
         return { data, count: parseInt((r.headers || {})["x-pagination-page-count"] || "1", 10) || 1 };
       }
     }

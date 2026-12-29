@@ -172,6 +172,16 @@ const CSV = (moved) => [
   }, CSV(false));
   if (!r.ok || r.saved !== "" || r.asked.join() !== "saved,built-in" || r.field !== "") throw new Error("fallback to the built-in link: " + JSON.stringify(r));
   console.log("ok  a saved link that can't be read: the build's own sheet is read instead, and Settings goes back to it");
+  // 9. 0.9.9: the link that worked travels to the website, which has no built-in sheet of its own
+  r = await pg.evaluate(async (csvOk) => {
+    const src = window.__app.db.get("radar_src", "");
+    window.CANONSYNC_PRESET.radarUrl = ""; window.__app.db.set("radar_url", "");
+    let asked = ""; window.__app.Native.http = async (m, u) => { asked = u; return { status: 200, headers: {}, body: csvOk }; };
+    const res = await window.SagaRadar.fetchNow();
+    return { src, ok: res.ok, askedShared: /BuiltInSharedCopy/.test(asked) };
+  }, CSV(false));
+  if (!/BuiltInSharedCopy/.test(r.src) || !r.ok || !r.askedShared) throw new Error("the website reads the phone's sheet: " + JSON.stringify(r));
+  console.log("ok  the sheet that worked is remembered and used where there's no built-in one (your website)");
   if (errs.length) throw new Error("page errors: " + errs.join(" | "));
   console.log("ALL OK");
   await browser.close(); srv.close();

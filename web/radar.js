@@ -98,7 +98,9 @@
   const rows = () => get("radar_rows", []);
   // the link saved in Settings, or the build's default (Banta's own edition only; the Starter has none)
   const preset = () => { try { return String((root.CANONSYNC_PRESET || {}).radarUrl || ""); } catch (e) { return ""; } };
-  const link = () => String(A().db.get("radar_url", "") || "").trim() || preset();
+  // 0.9.9: the link that last worked (radar_src) travels to your website with the other settings, so the website,
+  // which runs the public build without your built-in sheet, reads the same sheet as the phone
+  const link = () => String(A().db.get("radar_url", "") || "").trim() || preset() || String(A().db.get("radar_src", "") || "").trim();
   const linkSet = () => !!link();
 
   async function fetchNow(now = Date.now()) {
@@ -124,6 +126,7 @@
     const ch = first ? [] : diff(prev, next);
     a.db.set("radar_rows", JSON.stringify(next));
     a.db.set("radar_err", "");
+    if (String(a.db.get("radar_src", "")) !== String(src)) a.db.set("radar_src", String(src)); // 0.9.9: the website reads the same sheet
     if (ch.length) {
       const log = get("radar_changes", []).concat(ch.map(c => ({ at: now, kind: c.kind, from: c.from || "", r: c.r }))).slice(-60);
       a.db.set("radar_changes", JSON.stringify(log));
