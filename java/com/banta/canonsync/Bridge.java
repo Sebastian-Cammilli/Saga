@@ -35,7 +35,7 @@ import java.util.zip.ZipInputStream;
 
 public class Bridge {
     static final int PICK = 4242;
-    static final String UA = "Saga/0.9.8 (Android)";
+    static final String UA = "Saga/0.9.9 (Android)";
     final Context ctx;
     final MainActivity act;       // null when running inside the background job
     final SyncJobService job;     // null in the app
@@ -357,6 +357,9 @@ public class Bridge {
         String r = bodies.get(id);
         if (r == null) return "";
         int e = Math.min(end, r.length());
+        // 0.9.9: never end a piece between the two halves of an emoji or other paired character (the page asks for the
+        // next piece from where this one really ended)
+        if (e < r.length() && e > start + 1 && Character.isHighSurrogate(r.charAt(e - 1))) e--;
         String part = r.substring(Math.min(start, e), e);
         if (e >= r.length()) bodies.remove(id);
         return part;
@@ -1201,7 +1204,7 @@ public class Bridge {
 
     @JavascriptInterface
     public String version() {
-        return "0.9.8";
+        return "0.9.9";
     }
 
     // ---------- background sync & notifications ----------
