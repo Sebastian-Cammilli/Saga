@@ -944,3 +944,6 @@ D.update({
 D.update({
   "Google turned this key down. Saga no longer tries it on its own: AI steps use copy and paste until you paste a new key or Test Gemini key works.": "Google ha rifiutato questa chiave. Saga non la prova più da sola: i passaggi con l'IA usano il copia e incolla finché non incolli una chiave nuova o «Prova la chiave Gemini» funziona.",
 })
+D.update({
+  "Reads your release radar sheet every 6 hours and after a sync (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card.": "Legge il foglio del radar delle uscite ogni 6 ore e dopo una sincronizzazione (Impostazioni › Account e sincronizzazione › Radar delle uscite), per le date nelle pagine dei titoli e la scheda in Home.",
+})
