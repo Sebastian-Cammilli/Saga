@@ -40,10 +40,11 @@ WantedBy=multi-user.target
 UNIT
 # a password for the website and a sync key for the phone app (kept in $DATA/auth.json, readable only by you)
 if [ ! -f "$DATA/auth.json" ]; then
+  KEYF="$(mktemp)" # readable only by you
   PW="$("$NODE" -e 'console.log(require("crypto").randomBytes(9).toString("base64url"))')"
-  SAGA_DATA="$DATA" "$NODE" "$HERE/server.js" --set-password "$USER" "$PW" > /tmp/saga-key.txt
+  SAGA_DATA="$DATA" "$NODE" "$HERE/server.js" --set-password "$USER" "$PW" > "$KEYF"
   echo "Website sign-in: name $USER, password $PW   (change it: SAGA_DATA=$DATA node $HERE/server.js --set-password $USER)"
-  cat /tmp/saga-key.txt; rm -f /tmp/saga-key.txt
+  cat "$KEYF"; rm -f "$KEYF"
 fi
 sudo systemctl daemon-reload
 sudo systemctl enable --now saga.service

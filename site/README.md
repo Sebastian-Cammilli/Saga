@@ -20,14 +20,28 @@ Open `https://<machine>.<tailnet>.ts.net:8443` on any device signed in to your t
 Each person has a name, a password, a **sync key** for their phone app and their own files (the first account,
 the owner, keeps the files in `/opt/saga/data`; everyone else's are in `/opt/saga/data/users/<name>/`).
 Run these on the Pi (`cd /opt/saga/app/site` first, and put `SAGA_DATA=/opt/saga/data` in front of each):
-- `node server.js --set-password banta` — set or change a password (asks for it), prints that person's sync key
+- `node server.js --set-password banta` — set or change a password (asks for it). A change signs that person out
+  everywhere and makes a **new sync key** (printed): put it in the phone app and in Jellyfin or Plex webhook addresses
+- `node server.js --key banta` — show the sync key · `node server.js --new-key banta` — replace only the key
 - `node server.js --add-user marco` — a new account for a friend (asks for a password, prints their sync key)
 - `node server.js --users` — who has an account · `node server.js --remove-user marco` — remove one (files stay)
-- `node server.js --tailscale marco marco@gmail.com` — that Tailscale login opens Marco's Saga without a password
-Through Tailscale (port 8787) people on your tailnet are let in without the password (as the owner, unless linked
-with `--tailscale`); set `SAGA_TRUST_TAILSCALE=0` in the service to ask everyone. The public entrance (port 8788)
-always asks: name and password in a browser (30 days signed in, 5 wrong tries per 15 minutes per address), the
-sync key in the phone app. A password change is picked up without restarting.
+- `node server.js --tailscale marco marco@gmail.com` — that Tailscale login opens Marco's Saga without a password,
+  if you turn that on (below)
+Everyone signs in, through Tailscale (port 8787) as well as the public entrance (port 8788): name and password in a
+browser (30 days signed in), the sync key in the phone app. Before 0.9.10 anyone on your tailnet was let in as the owner.
+Wrong passwords: 5 per address and 10 per account in 15 minutes, then a pause; phones and signed-in browsers go on working.
+To let linked Tailscale logins in without a password (port 8787 only), add `Environment=SAGA_TRUST_TAILSCALE=1` to the
+service (`sudo systemctl edit saga`). A login that isn't linked still signs in. A password change needs no restart.
+Behind a proxy, the address counted is the last one in `X-Forwarded-For`, which the proxy adds itself.
+Only the owner's website can reach a local AI server or other addresses on your machine, home network or tailnet.
+
+## Updates are signed
+`site/pull.sh` (used by `update.sh`, the 6-hourly update and the Update button) applies a new version only when every
+file in it is on a list signed with Saga's update key; otherwise nothing changes and it says why. The check is done by the
+copy you have (`verify-update.js`, with the public key in `Ota.java`, the same one the phone app uses). Check the installed version any time:
+`cd /opt/saga/app && node site/verify-update.js HEAD`. The first update to 0.9.10 is still done by the older, unchecked
+updater, so run that command once after it: it should name the key `66849b242aecf768`. If you made your own copy (a fork), put your own public key in
+`Ota.java` (`PUB`) and sign with `scripts/sign_site.py`.
 
 ## From anywhere, without Tailscale (optional)
 Point a tunnel or a reverse proxy at `http://127.0.0.1:8788` (never at 8787). With Cloudflare Tunnel:
