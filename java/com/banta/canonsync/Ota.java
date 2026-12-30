@@ -43,6 +43,15 @@ final class Ota {
         return c.getSharedPreferences("ota", Context.MODE_PRIVATE);
     }
 
+    // Android's own number for the installed app (scripts/version_code.py: 0.9.10 → 9100)
+    static int apkCode(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     static String apkVersion(Context c) {
         try {
             return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
@@ -56,8 +65,9 @@ final class Ota {
         String[] x = String.valueOf(a).split("\\."), y = String.valueOf(b).split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {
             int p = 0, q = 0;
-            try { p = i < x.length ? Integer.parseInt(x[i].replaceAll("[^0-9]", "")) : 0; } catch (Throwable t) { p = 0; }
-            try { q = i < y.length ? Integer.parseInt(y[i].replaceAll("[^0-9]", "")) : 0; } catch (Throwable t) { q = 0; }
+            // numbers, not text (0.9.10 > 0.9.9); "10-rc1" is 10, not 101
+            try { p = i < x.length ? Integer.parseInt(x[i].replaceAll("[^0-9].*", "")) : 0; } catch (Throwable t) { p = 0; }
+            try { q = i < y.length ? Integer.parseInt(y[i].replaceAll("[^0-9].*", "")) : 0; } catch (Throwable t) { q = 0; }
             if (p != q) return p < q ? -1 : 1;
         }
         return 0;
@@ -73,7 +83,13 @@ final class Ota {
             String v = p.getString("version", "");
             if (v.length() == 0) return null;
             File d = new File(base(c), v);
-            if (!d.isDirectory() || compare(v, apkVersion(c)) <= 0 || p.getInt("shell", 99) > SHELL) return null;
+            if (compare(v, apkVersion(c)) <= 0) {
+                // 0.9.10: an APK at least as new was installed since: the old screens are forgotten and deleted
+                p.edit().putString("version", "").putInt("fails", 0).apply();
+                deleteTree(d);
+                return null;
+            }
+            if (!d.isDirectory() || p.getInt("shell", 99) > SHELL) return null;
             if (p.getInt("fails", 0) >= 3) { p.edit().putString("disabled", v).putString("version", "").apply(); return null; }
             active = d;
         } catch (Throwable t) {
@@ -104,6 +120,7 @@ final class Ota {
             JSONObject o = new JSONObject();
             o.put("shell", SHELL);
             o.put("apk", apkVersion(c));
+            o.put("code", apkCode(c));
             o.put("active", a == null ? JSONObject.NULL : a.getName());
             o.put("disabled", prefs(c).getString("disabled", ""));
             return o.toString();

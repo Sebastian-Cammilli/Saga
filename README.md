@@ -29,7 +29,7 @@ Pre-alpha (versions stay under 1.0).
 
 ## Building
 
-`build.sh` builds without the Android SDK: `javac` against stubs, then `d8`, `apktool`, `zipalign` and `apksigner` (put the jars in `tools/`). Set `KS` and `KSPW` to your own keystore and its password, plus `VERSION_CODE` and `VERSION_NAME`.
+`build.sh` builds without the Android SDK: `javac` against stubs, then `d8`, `apktool`, `zipalign` and `apksigner` (put the jars in `tools/`). Set `KS` and `KSPW` to your own keystore and its password. The version comes from `web/app.js`; Android's number is worked out from it (`scripts/version_code.py`: major × 100000 + minor × 1000 + patch × 10).
 
 ## Tests
 

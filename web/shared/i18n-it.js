@@ -1042,7 +1042,7 @@ window.BANTA_IT = {
 "Your Saga website (site/ folder, on your Pi): the phone and the website keep the same library, games, books, Doctor Who and sync data. Changes on both sides are merged, entry by entry.": "Il tuo sito Saga (cartella site/, sul tuo Pi): telefono e sito tengono la stessa libreria, giochi, libri, Doctor Who e dati di sincronizzazione. Le modifiche dai due lati vengono unite, voce per voce.",
 "Through Tailscale (.ts.net) or your public address. Plain http:// works only for .ts.net addresses.": "Tramite Tailscale (.ts.net) o il tuo indirizzo pubblico. Il semplice http:// funziona solo per gli indirizzi .ts.net.",
 "Sync key": "Chiave di sincronizzazione",
-"Printed by  node server.js --set-password  on the server (needed for a public address; through Tailscale it works without one).": "Stampata da  node server.js --set-password  sul server (serve per un indirizzo pubblico; tramite Tailscale funziona anche senza).",
+"Printed by  node server.js --key your-name  on the server. A new password there makes a new key.": "Stampata da  node server.js --key tuo-nome  sul server. Una nuova password lì crea una nuova chiave.",
 "Sync with the website by itself": "Sincronizza da solo con il sito",
 "After each sync, when you open the app, and a little after you change something.": "Dopo ogni sincronizzazione, quando apri l'app e poco dopo che cambi qualcosa.",
 "Sync with the website now": "Sincronizza ora con il sito",
@@ -1505,7 +1505,9 @@ window.BANTA_IT = {
 "Add a TMDB key (optional)": "Aggiungi una chiave TMDB (facoltativa)",
 "Using this app's own sheet (paste another to change)": "Uso il foglio di questa app (incolla un altro link per cambiarlo)",
 "Google turned this key down. Saga no longer tries it on its own: AI steps use copy and paste until you paste a new key or Test Gemini key works.": "Google ha rifiutato questa chiave. Saga non la prova più da sola: i passaggi con l'IA usano il copia e incolla finché non incolli una chiave nuova o «Prova la chiave Gemini» funziona.",
-"Reads your release radar sheet every 6 hours and after a sync (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card.": "Legge il foglio del radar delle uscite ogni 6 ore e dopo una sincronizzazione (Impostazioni › Account e sincronizzazione › Radar delle uscite), per le date nelle pagine dei titoli e la scheda in Home."
+"Reads your release radar sheet every 6 hours and after a sync (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card.": "Legge il foglio del radar delle uscite ogni 6 ore e dopo una sincronizzazione (Impostazioni › Account e sincronizzazione › Radar delle uscite), per le date nelle pagine dei titoli e la scheda in Home.",
+"the website asked for the sync key, since 0.9.10 through Tailscale too: put it in Settings › Accounts and sync › Saga website (on the server: node server.js --key your-name)": "il sito ha chiesto la chiave di sincronizzazione, dalla 0.9.10 anche tramite Tailscale: mettila in Impostazioni › Account e sincronizzazione › Sito di Saga (sul server: node server.js --key tuo-nome)",
+"only the owner of this website can reach its own machine and network": "solo il proprietario di questo sito può raggiungere la sua macchina e la sua rete"
 };
 window.BANTA_IT_PAT = [
 [
@@ -2417,8 +2419,8 @@ window.BANTA_IT_PAT = [
 "$1. Un indirizzo che finisce con :8443 funziona solo con Tailscale acceso: da ovunque, usalo senza :8443"
 ],
 [
-"the website refused the sync key \\((\\d+)\\): copy it again from the server \\(node server\\.js --set-password\\)",
-"il sito ha rifiutato la chiave di sincronizzazione ($1): copiala di nuovo dal server (node server.js --set-password)"
+"the website refused the sync key \\((\\d+)\\): a new password makes a new key, so copy it again from the server \\(node server\\.js --key your-name\\)",
+"il sito ha rifiutato la chiave di sincronizzazione ($1): una nuova password crea una nuova chiave, quindi copiala di nuovo dal server (node server.js --key tuo-nome)"
 ],
 [
 "(.+)\\. Is the address the one from tailscale funnel status, starting with https://\\?",
@@ -2935,5 +2937,17 @@ window.BANTA_IT_PAT = [
 [
 "Couldn't read it: (.+)",
 "Non sono riuscita a leggerlo: $1"
+],
+[
+"Saga wasn't updated: it isn't signed\\. Nothing was changed\\.",
+"Saga non è stata aggiornata: l'aggiornamento non è firmato. Non è cambiato nulla."
+],
+[
+"Saga wasn't updated: the signature isn't from Saga's key\\. Nothing was changed\\.",
+"Saga non è stata aggiornata: la firma non è della chiave di Saga. Non è cambiato nulla."
+],
+[
+"Saga wasn't updated: (.+)\\. Nothing was changed\\.",
+"Saga non è stata aggiornata: $1. Non è cambiato nulla."
 ]
 ];

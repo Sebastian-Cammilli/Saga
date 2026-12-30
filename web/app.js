@@ -305,7 +305,7 @@
   }
   // 0.9.3: how big each saved file is, and the screen update in use (or the one turned off after failing to start)
   const storeSizes = () => { const l = []; for (const n of ["canonsync.json", "settings.log", "library.json", "episodes.json", "games.json", "books.json", "dw.json", "cache.json", "tmdb.json"]) { try { const t = Native.load(n); if (t) l.push(`${n} ${t.length > 1048576 ? (t.length / 1048576).toFixed(1) + " MB" : Math.round(t.length / 1024) + " KB"}`); } catch (e) { /* not there */ } } return l.length ? `Saved files: ${l.join(", ")}\n` : ""; };
-  const otaLine = () => { const o = Native.otaInfo(); if (!o) return ""; return `Screen update: ${o.active ? `bundle ${o.active}` : "the app's own screens"} (app ${o.apk || "?"}${o.disabled ? `; turned off after it failed to start: ${o.disabled}` : ""})\n`; };
+  const otaLine = () => { const o = Native.otaInfo(); if (!o) return ""; return `Screen update: ${o.active ? `bundle ${o.active}` : "the app's own screens"} (app ${o.apk || "?"}${o.code ? `, build ${o.code}` : ""}${o.disabled ? `; turned off after it failed to start: ${o.disabled}` : ""})\n`; };
   const diagText = () => `Saga ${VERSION} speed on ${navigator.userAgent.replace(/.*\(([^)]*)\).*/, "$1")}, ${innerWidth}x${innerHeight}\n` + Object.entries(diagR).map(([k, x]) => `${k}: ${x.n}x, usual ${Math.round(x.sum / x.n)} ms, slowest ${Math.round(x.max)} ms`).join("\n") + "\nFreezes over 0.2 s, longest first:\n" + (FZ.list.length ? FZ.list.slice(0, 20).map(x => `${new Date(x.at).toISOString().slice(0, 16)} ${x.ms} ms ${x.v}: ${x.what}${x.hidden ? " (IMDb page open)" : ""}`).join("\n") : "none") + "\n" + (window.SagaSources ? window.SagaSources.text() + "\n" : "") + storeSizes() + otaLine() + errLog().filter(x => /SLOW/.test(x.m)).slice(-10).map(x => `${new Date(x.at).toISOString()} ${x.m}`).join("\n");
   // tidy.js: what it uses from here, and what it gives back
   let P_tidy$ = null;
@@ -491,7 +491,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.9";
+  const VERSION = "0.9.10";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -847,6 +847,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.10", ["Website: a friend with an account could reach the owner's files and saved keys by having the website call itself. That's closed, on Tailscale and on the public address. Only the owner's website can use a local AI server now.", "Website: everyone signs in, through Tailscale too. Before, any login on your Tailscale network was taken for the owner. If your phone syncs without a sync key, it asks for one now.", "Website: guessing passwords can't be stretched by inventing addresses: 5 tries per address and 10 per account in 15 minutes.", "Website: a new password signs that person out everywhere and makes a new sync key. Everyone signs in once more after this update.", "Website: updates from GitHub are applied only when they're signed with Saga's key; otherwise nothing changes.", "Version numbers past 0.9.9 install over the older app, and screens downloaded for an older version are deleted after a newer app is installed."]],
     ["0.9.9", ["Smoother sync: a large answer from Trakt or IMDb (a big account's watched shows can be 10 MB and more) now comes over from the phone in small pieces with pauses in between, so the screen keeps redrawing instead of freezing until it has all arrived. If the screen still pauses, the report now says whether a big answer was being received or read, and from where, even when the label on screen belonged to the other side of the sync.", "Your website follows Saga to its new home on GitHub: when the Pi updates itself (every 6 hours, update.sh or the Update button), a copy installed from the old repository is moved to github.com/Sebastian-Cammilli/Saga first.", "The release radar is read every 6 hours and right after each sync (it was once a day), so new dates from the agents show up sooner. Your website reads the same sheet as the phone: the link that last worked goes along with your other settings."]],
     ["0.9.8", ["A Gemini key that Google turns down is now remembered on the phone (only a fingerprint of it, never the key). Saga stops trying it on its own: the automatic game details skip it, and AI steps go straight to copy and paste instead of failing first. Settings shows a note under the key. Pasting a new key, or Test Gemini key working, clears it."]],
     ["0.9.7", ["The release radar reads a shared copy of the radar sheet: only its Releases tab, refreshed every day after the agents have run, while your full sheet stays private.", "If the sheet link saved in Settings can no longer be read, Saga uses this build's own sheet instead, and Settings goes back to it. The Settings box now stays empty while the built-in sheet is in use, so it isn't saved by accident."]],

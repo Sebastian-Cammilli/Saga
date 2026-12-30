@@ -49,7 +49,7 @@
     const e = String((r && (r.status || r.error)) || "nothing"), u = webBase(), port = (/:(\d+)$/.exec(u) || [])[1];
     if (/UnknownHost|resolve host/i.test(e)) return `the phone can't find ${u.replace(/^https?:\/\//, "")}. With Tailscale off, the address works only while Funnel is on (on the Pi: tailscale funnel status)`;
     if (port === "8443" && /SSL|closed|reset|ConnectException|timeout/i.test(e)) return `${e}. An address ending in :8443 works only with Tailscale on: from anywhere, use it without :8443`;
-    if (/^401$|^403$/.test(e)) return `the website refused the sync key (${e}): copy it again from the server (node server.js --set-password)`;
+    if (/^401$|^403$/.test(e)) return `the website refused the sync key (${e}): a new password makes a new key, so copy it again from the server (node server.js --key your-name)`;
     if (/SSL|closed|reset/i.test(e)) return `${e}. Is the address the one from tailscale funnel status, starting with https://?`;
     return `the website answered ${e}`;
   }
@@ -213,7 +213,7 @@
       prefsOut();
       A.saveAllNow(); // everything written first
       const m = await http("GET", base + "/api/sync/manifest", { headers: H });
-      if (m.status === 401) throw new Error("the website asked for the sync key (Settings › Accounts and sync › Saga website)");
+      if (m.status === 401) throw new Error(A.db.get("web_sync_key") ? webWhy(m) : "the website asked for the sync key, since 0.9.10 through Tailscale too: put it in Settings › Accounts and sync › Saga website (on the server: node server.js --key your-name)");
       if (m.status !== 200) throw new Error(webWhy(m));
       const mj = JSON.parse(m.body), man = mj.files || {};
       // 0.6.9.9: which Saga the website runs (older websites only say it at /api/health)

@@ -131,7 +131,8 @@ const ok = (c, m) => { if (!c) { console.error("FAIL: " + m); process.exit(1); }
     ok((await fetch(`http://127.0.0.1:${pub}/api/all`)).status === 401, "public API needs the key");
     ok((await fetch(`http://127.0.0.1:${pub}/api/sync/manifest`, { headers: { Authorization: "Bearer " + token } })).status === 200, "the phone's sync key works");
     ok((await fetch(`http://127.0.0.1:${pub}/api/all`, { headers: { "Tailscale-User-Login": "x@y" } })).status === 401, "the public entrance never trusts a Tailscale header");
-    ok((await api("/api/all", { headers: { "Tailscale-User-Login": "banta@tailnet" } })).status === 200 && (await api("/api/all")).status === 401, "tailnet port: Tailscale users in, others asked");
+    // 0.9.10: the tailnet port asks too (it took any Tailscale user for the owner before); more in test_108.js
+    ok((await api("/api/all", { headers: { "Tailscale-User-Login": "banta@tailnet" } })).status === 401 && (await api("/api/all")).status === 401, "tailnet port: everyone signs in, a Tailscale login alone opens nothing");
     const login = pw => fetch(`http://127.0.0.1:${pub}/api/auth/login`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Forwarded-For": "9.9.9.9" }, body: "user=banta&password=" + encodeURIComponent(pw) });
     const badPw = await login("wrong");
     ok(badPw.headers.get("x-saga-login") === "wrong" && new URL(badPw.headers.get("location"), `http://h/api/auth/login`).pathname === "/login" && !badPw.headers.get("set-cookie"), "wrong password refused, back on the sign-in page");

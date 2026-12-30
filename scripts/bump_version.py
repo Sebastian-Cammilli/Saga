@@ -104,6 +104,13 @@ def bump(new):
         sys.exit(f"Not a version number: {new}")
     if vt(new) >= (1,):
         sys.exit("Versions stay under 1.0")
+    sys.path.insert(0, P("scripts"))
+    from version_code import version_code
+    try:
+        if version_code(new) <= version_code(old):
+            sys.exit(f"{new} gets a lower Android number than {old}")
+    except ValueError as e:
+        sys.exit(str(e))
     if vt(new) <= vt(old):
         sys.exit(f"{new} isn't newer than {old}")
     texts = {}

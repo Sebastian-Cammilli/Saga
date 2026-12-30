@@ -3,13 +3,14 @@
    Serves the Saga app to a browser, keeps its files in DATA (one file each, like on the phone), passes the app's
    calls to Trakt, TMDB, IMDb and the AI services on (a browser can't make them itself), and opens .zip exports.
    Two listeners, both on 127.0.0.1 only:
-   - SAGA_PORT (8787) for `tailscale serve`: people on your tailnet are let in (Tailscale says who they are);
+   - SAGA_PORT (8787) for `tailscale serve`: only your tailnet reaches it; it asks for the password too (0.9.10);
    - SAGA_PUBLIC_PORT (8788) for a public tunnel (Cloudflare Tunnel, Caddy…): always needs the password or the sync key.
-   With a password set (data/auth.json), the tailnet port asks for it too unless SAGA_TRUST_TAILSCALE=1.
+   SAGA_TRUST_TAILSCALE=1 lets in the Tailscale logins you linked to an account (--tailscale name login) without a
+   password, on the tailnet port only; a login that isn't linked always signs in. Off unless set to 1.
    Settings (environment): SAGA_PORT, SAGA_PUBLIC_PORT, SAGA_HOST (127.0.0.1), SAGA_DATA (./data), SAGA_WEB (./web), SAGA_TRUST_TAILSCALE.
    Set or change the password:  node server.js --set-password   (prints the sync key for the phone app too) */
 "use strict";
-const http = require("http"), fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
+const http = require("http"), fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto"), net = require("net"), dns = require("dns");
 const { mergeText, merge3 } = require("./merge.js");
 const J = require("./journal.js"); // 0.7.0: every change, entry by entry
 const E = require(path.join(WEB_DIR_FOR_ENTRIES(), "shared", "entries.js"));
@@ -27,7 +28,7 @@ setInterval(runImdbCheck, 24 * 3600e3).unref();
 const JOURNALED = ["canonsync.json", "library.json", "games.json", "books.json", "dw.json", "music.json"];
 const hooks = require("./webhooks.js");
 const PORT = +(process.env.SAGA_PORT || 8787), HOST = process.env.SAGA_HOST || "127.0.0.1";
-const PUBLIC_PORT = +(process.env.SAGA_PUBLIC_PORT || 8788), TRUST_TS = process.env.SAGA_TRUST_TAILSCALE !== "0";
+const PUBLIC_PORT = +(process.env.SAGA_PUBLIC_PORT || 8788), TRUST_TS = process.env.SAGA_TRUST_TAILSCALE === "1";
 const DATA = path.resolve(process.env.SAGA_DATA || path.join(__dirname, "data"));
 const WEB = path.resolve(process.env.SAGA_WEB || path.join(__dirname, "web"));
 const SHIM = fs.readFileSync(path.join(__dirname, "web-shim.js"));
@@ -55,35 +56,46 @@ const loadAuth = () => {
   return a && a.users ? a : null;
 };
 let AUTH = loadAuth(), authAt = 0;
-function freshAuth() { try { const m = fs.statSync(AUTH_FILE).mtimeMs; if (m !== authAt) { authAt = m; AUTH = loadAuth(); } } catch (e) { if (authAt) { authAt = 0; AUTH = null; } } }
+function freshAuth() { try { const m = fs.statSync(AUTH_FILE).mtimeMs; if (m !== authAt) { authAt = m; AUTH = loadAuth(); dropSignedOut(); } } catch (e) { if (authAt) { authAt = 0; AUTH = null; dropSignedOut(); } } }
+// 0.9.10: pages that were open when the password or key changed stop getting changes (they have to sign in again)
+function dropSignedOut() { for (const r of listeners) if (whoIs(r.sagaReq, r.sagaPublic) !== r.sagaUser) { listeners.delete(r); r.end(); } }
 const saveAuth = a => { fs.writeFileSync(AUTH_FILE, JSON.stringify(a, null, 1), { mode: 0o600 }); fs.chmodSync(AUTH_FILE, 0o600); AUTH = a; };
 const validName = n => /^[a-z0-9][a-z0-9._-]{0,31}$/i.test(n || "");
+const newKey = () => crypto.randomBytes(24).toString("base64url");
 function setPassword(name, pw) {
   const a = loadAuth() || { users: {}, owner: name, secret: crypto.randomBytes(32).toString("hex") };
   if (!a.owner) a.owner = name;
   const u = a.users[name] || {};
-  u.salt = crypto.randomBytes(16).toString("hex"); u.hash = crypto.scryptSync(pw, u.salt, 64).toString("hex"); u.token = u.token || crypto.randomBytes(24).toString("base64url");
+  u.salt = crypto.randomBytes(16).toString("hex"); u.hash = crypto.scryptSync(pw, u.salt, 64).toString("hex"); u.token = newKey(); // 0.9.10: always a new sync key, so whoever had the old password or key is out
   a.users[name] = u; a.secret = a.secret || crypto.randomBytes(32).toString("hex");
   saveAuth(a); return u;
 }
 const eqSafe = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-const checkPassword = (name, pw) => { const u = AUTH && AUTH.users[name]; return !!(u && u.hash && eqSafe(crypto.scryptSync(String(pw || ""), u.salt, 64).toString("hex"), u.hash)); };
+const userOf = name => (AUTH && Object.prototype.hasOwnProperty.call(AUTH.users, name) ? AUTH.users[name] : null);
+// a name that doesn't exist takes as long as a wrong password, so the answer's timing doesn't tell which names exist
+const checkPassword = (name, pw) => { const u = userOf(name), h = crypto.scryptSync(String(pw || ""), (u && u.salt) || "none", 64).toString("hex"); return !!(u && u.hash && eqSafe(h, u.hash)); };
 const DAY = 864e5, SESSION_DAYS = 30;
 const sign = v => crypto.createHmac("sha256", AUTH.secret).update(v).digest("base64url");
-const newSession = name => { const v = name + "." + (Date.now() + SESSION_DAYS * DAY); return v + "." + sign(v); };
+// 0.9.10: the signature covers the password's hash too, so a new password ends every session made with the old one
+const signFor = (name, v) => sign(v + "\n" + (userOf(name) || {}).hash);
+const newSession = name => { const v = name + "." + (Date.now() + SESSION_DAYS * DAY); return v + "." + signFor(name, v); };
 const sessionUser = c => { if (!AUTH || !c) return null; const p = String(c).split("."); if (p.length < 3) return null; const sig = p.pop(), exp = p.pop(), name = p.join("."), v = name + "." + exp;
-  return +exp > Date.now() && eqSafe(sign(v), sig) && AUTH.users[name] ? name : null; };
+  return +exp > Date.now() && userOf(name) && eqSafe(signFor(name, v), sig) ? name : null; };
 const cookieOf = (req, name) => { for (const p of String(req.headers.cookie || "").split(/;\s*/)) { const i = p.indexOf("="); if (i > 0 && p.slice(0, i) === name) return decodeURIComponent(p.slice(i + 1)); } return ""; };
-// who is asking: the phone's sync key, a signed-in browser, or (on the tailnet port) someone Tailscale vouches for.
+const PROXIED = ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "forwarded", "cf-connecting-ip", "tailscale-user-login"];
+const isOwner = user => !AUTH || user === AUTH.owner;
+// who is asking: the phone's sync key, a signed-in browser, or (on the tailnet port) someone Tailscale vouches for (when that's on).
 // Returns the user's name ("" = the owner without any password set yet), or null for no entry.
 function whoIs(req, isPublic) {
-  if (!AUTH) return isPublic ? null : ""; // no password set: the tailnet port works as before, the public port stays shut
+  // no password set yet: only this machine itself gets in. Anything passed on by Tailscale or another proxy waits
+  // for a password (0.9.10: before, anyone on the tailnet was the owner)
+  if (!AUTH) return isPublic || PROXIED.some(h => req.headers[h]) ? null : "";
   const h = String(req.headers.authorization || "");
   if (h.startsWith("Bearer ")) { const t = h.slice(7).trim(); for (const [n, u] of Object.entries(AUTH.users)) if (u.token && eqSafe(t, u.token)) return n; }
   const s0 = sessionUser(cookieOf(req, "saga_session"));
   if (s0) return s0;
   const ts = req.headers["tailscale-user-login"];
-  if (!isPublic && TRUST_TS && ts) { for (const [n, u] of Object.entries(AUTH.users)) if (u.tailscale && String(u.tailscale).toLowerCase() === String(ts).toLowerCase()) return n; return AUTH.owner; }
+  if (!isPublic && TRUST_TS && ts && loopback(req.socket.remoteAddress)) { for (const [n, u] of Object.entries(AUTH.users)) if (u.tailscale && String(u.tailscale).toLowerCase() === String(ts).toLowerCase()) return n; } // not linked: sign in
   return null;
 }
 // each person's folder
@@ -93,11 +105,26 @@ function dirOf(user) {
   fs.mkdirSync(path.join(d, ".daily"), { recursive: true }); fs.mkdirSync(path.join(d, ".sync"), { recursive: true });
   return d;
 }
-// a few wrong passwords per address, then a pause
-const tries = new Map();
-const clientIp = req => String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
-function limited(ip) { const t = tries.get(ip); if (!t) return false; if (Date.now() - t.first > 15 * 60e3) { tries.delete(ip); return false; } return t.n >= 5; }
-function failed(ip) { const t = tries.get(ip) || { n: 0, first: Date.now() }; t.n++; tries.set(ip, t); }
+// Wrong passwords: 5 per address and 10 per account in 15 minutes, then a pause.
+// 0.9.10: the address is the one that reached this server, or, when that's this machine (tailscale, cloudflared, Caddy),
+// the last one in X-Forwarded-For: the proxy adds that itself. Whatever the caller wrote (earlier entries,
+// CF-Connecting-IP) isn't looked at: before, a new invented address each time meant endless tries.
+const tries = new Map(), TRY_TIME = 15 * 60e3, MAX_IP = 5, MAX_USER = 10;
+const loopback = a => /^(::ffff:)?127\.|^::1$/.test(a || "");
+function clientIp(req) {
+  let a = req.socket.remoteAddress || "";
+  if (loopback(a)) a = String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || a;
+  a = a.replace(/^::ffff:(?=\d+\.)/i, "").toLowerCase();
+  // one IPv6 connection has a whole /64 to pick from
+  if (net.isIPv6(a)) { const [h, t = ""] = a.split("::"), x = h ? h.split(":") : [], y = t ? t.split(":") : []; if (a.includes("::")) while (x.length + y.length < 8) x.push("0"); a = x.concat(y).slice(0, 4).join(":") + "::/64"; }
+  return a.slice(0, 60);
+}
+const triedOut = (k, max) => { const t = tries.get(k); if (!t) return false; if (Date.now() - t.first > TRY_TIME) { tries.delete(k); return false; } return t.n >= max; };
+function failed(...keys) {
+  if (tries.size > 5000) for (const [k, t] of tries) if (Date.now() - t.first > TRY_TIME) tries.delete(k);
+  for (const k of keys) { triedOut(k, 1); const t = tries.get(k) || { n: 0, first: Date.now() }; t.n++; tries.set(k, t); }
+}
+const loginKeys = (req, name) => ["login:" + clientIp(req), "account:" + name.slice(0, 40)];
 const LOGIN = (msg, next = "") => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Saga · sign in</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;display:grid;place-items:center;min-height:100dvh;margin:0}form{background:#161b22;border:1px solid #30363d;border-radius:16px;padding:28px;width:min(340px,88vw)}h1{font-size:22px;margin:0 0 16px}input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #30363d;background:#0d1117;color:inherit;font:inherit}button{margin-top:14px;width:100%;padding:12px;border-radius:10px;border:0;background:#6d8bff;color:#fff;font:600 16px system-ui}p{color:#f0883e;font-size:14px;margin:10px 0 0}</style></head>
 <body><form method="post" action="api/auth/login"><h1>Saga</h1><input name="user" placeholder="Name" autocomplete="username" autocapitalize="off" autofocus required style="margin-bottom:10px"><input type="password" name="password" placeholder="Password" autocomplete="current-password" required>${next ? `<input type="hidden" name="next" value="${String(next).replace(/[^a-z0-9/_.-]/gi, "")}">` : ""}<button>Sign in</button>${msg ? `<p>${msg}</p>` : ""}</form></body></html>`;
@@ -123,7 +150,7 @@ function remember(n, t) { const h = sha(t); let m = served.get(n); if (!m) serve
 // open website pages are told when a file changes (Server-Sent Events)
 const listeners = new Set();
 function announce(dir, files, from) { const msg = `data: ${JSON.stringify({ files, from })}\n\n`; for (const r of listeners) { if (r.sagaDir !== dir) continue; try { r.write(msg); } catch (e) { listeners.delete(r); } } }
-setInterval(() => { for (const r of listeners) { try { r.write(": ping\n\n"); } catch (e) { listeners.delete(r); } } }, 25000).unref();
+setInterval(() => { freshAuth(); for (const r of listeners) { try { r.write(": ping\n\n"); } catch (e) { listeners.delete(r); } } }, 25000).unref();
 
 const safe = n => /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(n) && !n.endsWith(".tmp") ? n : null;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
@@ -275,20 +302,49 @@ function unzip(buf) {
 }
 
 // ---- the app's calls to other sites. HTTPS only, except your own tailnet (.ts.net) and this machine (a local AI server).
-async function passOn(spec) {
+// 0.9.10: never to this server itself (it would take the call for someone on this machine), never with headers that say
+// who is asking, and to this machine, your home network or your tailnet only for the owner. Checked again at every redirect.
+const privateIp = a => { const v4 = a.replace(/^::ffff:/i, "");
+  if (net.isIPv4(v4)) { const [x, y] = v4.split(".").map(Number); return x === 0 || x === 10 || x === 127 || (x === 172 && y >= 16 && y < 32) || (x === 192 && y === 168) || (x === 169 && y === 254) || (x === 100 && y >= 64 && y < 128) || x >= 224; }
+  return /^(::$|::1$|::ffff:|f[cd]|fe[89ab]|ff)/i.test(a); };
+const NOT_PASSED = /^(host|content-length|connection|accept-encoding|forwarded|x-real-ip|true-client-ip)$|^(tailscale-|x-forwarded-|cf-)/i;
+async function mayCall(u, owner) {
+  const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase(), port = +(u.port || (u.protocol === "https:" ? 443 : 80));
+  const named = host === "localhost" || host.endsWith(".localhost") || /\.ts\.net$/.test(host) || !host.includes(".") && !net.isIP(host);
+  const httpOk = /\.ts\.net$/.test(host) || host === "localhost" || host === "127.0.0.1";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && httpOk)) return "HTTPS only";
+  let local = named || (net.isIP(host) ? privateIp(host) : false);
+  // a public name can point at a private address
+  if (!local && !net.isIP(host)) { try { local = (await dns.promises.lookup(host, { all: true })).some(x => privateIp(x.address)); } catch (e) { /* the call itself will say so */ } }
+  if (local && (port === PORT || port === PUBLIC_PORT)) return "Saga doesn't call itself";
+  if (local && !owner) return "only the owner of this website can reach its own machine and network";
+  return "";
+}
+async function passOn(spec, owner) {
   let u;
   try { u = new URL(spec.url); } catch (e) { return { status: 0, headers: {}, body: "", error: "bad address" }; }
-  const local = /\.ts\.net$/i.test(u.hostname) || u.hostname === "localhost" || u.hostname === "127.0.0.1";
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return { status: 0, headers: {}, body: "", error: "HTTPS only" };
-  const headers = Object.assign({}, spec.headers || {});
-  for (const h of Object.keys(headers)) if (/^(host|content-length|connection|accept-encoding)$/i.test(h)) delete headers[h];
+  const headers = {};
+  for (const [h, v] of Object.entries(spec.headers || {})) if (!NOT_PASSED.test(h)) headers[h] = v;
   // 0.6.9.5: Node's own User-Agent ("node") is turned away by Cloudflare in front of Trakt (403, "denied access"),
   // so a sync from the website never got your watched episodes. The phone sends its own; the website now does too.
   if (!Object.keys(headers).some(h => /^user-agent$/i.test(h))) headers["User-Agent"] = `Saga/${APP_VERSION} (website; +https://github.com/Sebastian-Cammilli/Saga)`;
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), local ? 600e3 : 120e3);
+  const slow = /\.ts\.net$/i.test(u.hostname) || u.hostname === "localhost" || u.hostname === "127.0.0.1"; // a local AI server takes its time
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), slow ? 600e3 : 120e3);
   try {
-    const m = String(spec.method || "GET").toUpperCase();
-    const r = await fetch(u, { method: m, headers, body: m === "GET" || m === "HEAD" ? undefined : spec.body || "", redirect: "follow", signal: ctl.signal });
+    let m = String(spec.method || "GET").toUpperCase(), body = m === "GET" || m === "HEAD" ? undefined : spec.body || "", r;
+    for (let hop = 0; ; hop++) {
+      const no = await mayCall(u, owner);
+      if (no) return { status: 0, headers: {}, body: "", error: no };
+      r = await fetch(u, { method: m, headers, body, redirect: "manual", signal: ctl.signal });
+      const to = [301, 302, 303, 307, 308].includes(r.status) && r.headers.get("location");
+      if (!to) break;
+      if (hop >= 10) return { status: 0, headers: {}, body: "", error: "too many redirects" };
+      await r.arrayBuffer().catch(() => {});
+      const next = new URL(to, u);
+      if (next.origin !== u.origin) for (const h of Object.keys(headers)) if (/^(authorization|cookie|proxy-authorization)$/i.test(h)) delete headers[h];
+      if ((r.status === 303 && m !== "HEAD") || (r.status < 303 && m === "POST")) { m = "GET"; body = undefined; for (const h of Object.keys(headers)) if (/^content-/i.test(h)) delete headers[h]; }
+      u = next;
+    }
     const h = {}; r.headers.forEach((v, k) => { h[k] = v; });
     return { status: r.status, headers: h, body: await r.text() };
   } catch (e) {
@@ -309,14 +365,15 @@ const handler = isPublic => async (req, res) => {
     if (p === "/login" && req.method === "GET") return send(res, (MSG[url.searchParams.get("e")] && url.searchParams.get("e") === "wait") ? 429 : 200, LOGIN(!AUTH ? "No password is set yet: on the server run  node server.js --set-password" : MSG[url.searchParams.get("e")] || "", url.searchParams.get("next") || ""), "text/html; charset=utf-8");
     if (p === "/api/auth/login" && req.method !== "POST") { res.writeHead(303, { Location: "../../login" }); return res.end(); }
     if (p === "/api/auth/login" && req.method === "POST") {
-      const ip = clientIp(req);
-      if (limited(ip)) { res.writeHead(303, { Location: "../../login?e=wait", "X-Saga-Login": "wait" }); return res.end(); }
       const body = (await readBody(req, 8192)).toString("utf8");
       const form = /^\s*\{/.test(body) ? JSON.parse(body) : Object.fromEntries(new URLSearchParams(body));
       const name = String(form.user || (AUTH && Object.keys(AUTH.users).length === 1 ? Object.keys(AUTH.users)[0] : "")).trim().toLowerCase();
       const next = String(form.next || "").replace(/[^a-z0-9/_.-]/gi, "").replace(/^\/+|\.\./g, "");
-      if (!checkPassword(name, form.password || "")) { failed(ip); res.writeHead(303, { Location: `../../login?e=wrong${next ? "&next=" + encodeURIComponent(next) : ""}`, "X-Saga-Login": "wrong" }); return res.end(); }
-      tries.delete(ip);
+      // looked at after the request has arrived, so guesses sent all at once are counted too
+      const [ipKey, userKey] = loginKeys(req, name);
+      if (triedOut(ipKey, MAX_IP) || triedOut(userKey, MAX_USER)) { res.writeHead(303, { Location: "../../login?e=wait", "X-Saga-Login": "wait" }); return res.end(); }
+      if (!checkPassword(name, form.password || "")) { failed(ipKey, userKey); res.writeHead(303, { Location: `../../login?e=wrong${next ? "&next=" + encodeURIComponent(next) : ""}`, "X-Saga-Login": "wrong" }); return res.end(); }
+      tries.delete(userKey); // the address keeps its count: signing in to one account isn't a way to go on guessing at another
       res.writeHead(303, { Location: "../../" + next, "X-Saga-Login": "ok", "Set-Cookie": `saga_session=${newSession(name)}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}`, "Cache-Control": "no-store" });
       return res.end();
     }
@@ -331,8 +388,8 @@ const handler = isPublic => async (req, res) => {
     if (/^\/cal\/[A-Za-z0-9_-]{20,}\.ics$/.test(p) && req.method === "GET") {
       const code = p.slice(5, -4); let who = null;
       if (AUTH) for (const [n, u] of Object.entries(AUTH.users)) if (u.cal && eqSafe(code, u.cal)) who = n;
-      const ip = clientIp(req);
-      if (who === null) { if (limited(ip)) return send(res, 429, "Too many tries", "text/plain"); failed(ip); return send(res, 404, "Not found", "text/plain"); }
+      const ip = "key:" + clientIp(req);
+      if (who === null) { if (triedOut(ip, MAX_IP)) return send(res, 429, "Too many tries", "text/plain"); failed(ip); return send(res, 404, "Not found", "text/plain"); }
       const f = path.join(dirOf(who === AUTH.owner ? "" : who), "calendar.ics");
       if (!fs.existsSync(f)) return send(res, 404, "No calendar yet: sync the app once", "text/plain");
       res.writeHead(200, { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-cache" });
@@ -343,8 +400,8 @@ const handler = isPublic => async (req, res) => {
       const kind = p.slice(13);
       if (kind !== "jellyfin" && kind !== "plex") return send(res, 404, '{"error":"jellyfin or plex"}');
       if (req.method !== "POST") return send(res, 405, '{"error":"POST only"}');
-      const ip = clientIp(req);
-      if (limited(ip)) return send(res, 429, '{"error":"too many tries, wait 15 minutes"}');
+      const ip = "key:" + clientIp(req);
+      if (triedOut(ip, MAX_IP)) return send(res, 429, '{"error":"too many tries, wait 15 minutes"}');
       const key = url.searchParams.get("key") || String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
       let who = null;
       if (AUTH && key) for (const [n, u] of Object.entries(AUTH.users)) if (u.token && eqSafe(key, u.token)) who = n;
@@ -514,7 +571,7 @@ const handler = isPublic => async (req, res) => {
       const root = path.resolve(__dirname, "..");
       if (!fs.existsSync(path.join(root, ".git"))) return send(res, 200, JSON.stringify({ ok: false, error: "this website wasn't installed with git: update it with site/update.sh" }));
       // 0.9.9: through site/pull.sh, which moves a copy installed from the old repository to the current one first
-      return require("child_process").execFile("bash", [path.join(__dirname, "pull.sh")], { cwd: root, timeout: 120000 }, (err, out, errOut) => {
+      return require("child_process").execFile("bash", [path.join(__dirname, "pull.sh")], { cwd: root, timeout: 120000, env: Object.assign({}, process.env, { SAGA_NODE: process.execPath }) }, (err, out, errOut) => {
         if (err) return send(res, 200, JSON.stringify({ ok: false, error: String(errOut || err.message).trim().slice(0, 400) }));
         let v = ""; try { v = (/const VERSION = "([\d.]+)"/.exec(fs.readFileSync(path.join(WEB, "app.js"), "utf8")) || [])[1] || ""; } catch (e) { /* none */ }
         const same = /Already up to date/i.test(out);
@@ -532,7 +589,7 @@ const handler = isPublic => async (req, res) => {
       }
       if (p === "/api/events" && req.method === "GET") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
-        res.write(": hello\n\n"); res.sagaDir = DIR; listeners.add(res); req.on("close", () => listeners.delete(res)); return;
+        res.write(": hello\n\n"); res.sagaDir = DIR; res.sagaReq = req; res.sagaPublic = isPublic; res.sagaUser = user; listeners.add(res); req.on("close", () => listeners.delete(res)); return;
       }
       // ---- the phone app: which files changed here, and one file merged with the phone's version
       if (p === "/api/sync/manifest" && req.method === "GET") {
@@ -639,7 +696,7 @@ const handler = isPublic => async (req, res) => {
         if (req.method === "DELETE") { daily(DIR, n); fs.rmSync(path.join(DIR, n), { force: true }); return send(res, 200, "{}"); }
         if (req.method === "GET") { const f = path.join(DIR, n), t = fs.existsSync(f) ? fs.readFileSync(f) : Buffer.from(""); if (SYNC_FILES.includes(n)) res.setHeader("X-Sha", remember(DIR + "|" + n, t.toString("utf8"))); return send(res, 200, t, "text/plain; charset=utf-8"); }
       }
-      if (p === "/api/http" && req.method === "POST") return send(res, 200, JSON.stringify(await passOn(JSON.parse((await readBody(req, 50 * 1024 * 1024)).toString("utf8")))));
+      if (p === "/api/http" && req.method === "POST") return send(res, 200, JSON.stringify(await passOn(JSON.parse((await readBody(req, 50 * 1024 * 1024)).toString("utf8")), isOwner(user))));
       if (p === "/api/unzip" && req.method === "POST") { try { return send(res, 200, JSON.stringify(unzip(await readBody(req)))); } catch (e) { return send(res, 200, JSON.stringify({ error: e.message })); } }
       if (p === "/api/health") return send(res, 200, JSON.stringify({ ok: true }));
       return send(res, 404, '{"error":"not found"}');
@@ -662,14 +719,15 @@ const handler = isPublic => async (req, res) => {
   }
 };
 // ---- accounts, from the command line:
-//   node server.js --set-password [name] [password]   (new or changed; prints that person's sync key)
+//   node server.js --set-password [name] [password]   (new or changed: signs them out everywhere, prints their NEW sync key)
+//   node server.js --new-key name                      (a new sync key only; the old one stops working)
 //   node server.js --add-user name [password]         (the same, for someone new)
 //   node server.js --remove-user name                  (their files stay in data/users/<name>)
 //   node server.js --users                             (who has an account)
 //   node server.js --rename-user old new               (e.g. me → banta)
 //   node server.js --backup [file.zip]                 (all accounts' files in one ZIP)
 //   node server.js --key [name]                         (that person's sync key, for the phone app and Jellyfin / Plex)
-//   node server.js --tailscale name login@example.com  (that Tailscale login opens that person's Saga on the tailnet port)
+//   node server.js --tailscale name login@example.com  (that Tailscale login opens that person's Saga on the tailnet port, when SAGA_TRUST_TAILSCALE=1)
 const argv = process.argv.slice(2), cmd = argv[0] || "";
 const ask = (q, cb) => { process.stdout.write(q); let buf = ""; process.stdin.setEncoding("utf8"); process.stdin.on("data", d => { buf += d; if (buf.includes("\n")) cb(buf.trim()); }); };
 if (cmd === "--set-password" || cmd === "--add-user") {
@@ -680,6 +738,7 @@ if (cmd === "--set-password" || cmd === "--add-user") {
   name = String(name || (cur && cur.owner) || "me").toLowerCase();
   if (!validName(name)) { console.error("A name of letters, digits, . _ - (up to 32)."); process.exit(1); }
   const done = p2 => { if (!p2 || p2.length < 8) { console.error("At least 8 characters."); process.exit(1); } const u = setPassword(name, p2);
+    if (cur && cur.users[name]) console.log(`${name} is signed out everywhere, and the old sync key no longer works: put the new one in the phone app and in the Jellyfin or Plex webhook address.`);
     console.log(`Password set for ${name}${(loadAuth() || {}).owner === name ? " (owner)" : ""}. Sync key for ${name}'s phone app (Settings › Accounts and sync › Saga website):\n  ${u.token}`); process.exit(0); };
   if (pw) done(pw); else ask(`New password for ${name}: `, done);
 } else if (cmd === "--backup") {
@@ -691,7 +750,7 @@ if (cmd === "--set-password" || cmd === "--add-user") {
   // 0.6.5: e.g. the "me" that an old single-password setup became → your own name
   const a = loadAuth(), from = String(argv[1] || "").toLowerCase(), to = String(argv[2] || "").trim().toLowerCase();
   if (!a || !a.users[from]) { console.error("No such account (see --users)."); process.exit(1); }
-  if (!/^[a-z0-9._-]{1,32}$/.test(to) || a.users[to]) { console.error("Give a new, unused name (letters, digits, . _ -)."); process.exit(1); }
+  if (!validName(to) || a.users[to]) { console.error("Give a new, unused name (letters, digits, . _ -)."); process.exit(1); }
   a.users[to] = a.users[from]; delete a.users[from];
   if (a.owner === from) a.owner = to;
   else if (fs.existsSync(path.join(DATA, "users", from))) fs.renameSync(path.join(DATA, "users", from), path.join(DATA, "users", to));
@@ -709,10 +768,14 @@ if (cmd === "--set-password" || cmd === "--add-user") {
   const a = loadAuth(), n = String(argv[1] || (a && a.owner) || "").toLowerCase();
   if (!a || !a.users[n] || !a.users[n].token) { console.error("No such account (see --users)."); process.exit(1); }
   console.log(a.users[n].token); process.exit(0);
+} else if (cmd === "--new-key") {
+  const a = loadAuth(), n = String(argv[1] || (a && a.owner) || "").toLowerCase();
+  if (!a || !a.users[n]) { console.error("No such account (see --users)."); process.exit(1); }
+  a.users[n].token = newKey(); saveAuth(a); console.log(`New sync key for ${n} (the old one no longer works):\n  ${a.users[n].token}`); process.exit(0);
 } else if (cmd === "--tailscale") {
   const a = loadAuth(), n = String(argv[1] || "").toLowerCase();
   if (!a || !a.users[n] || !argv[2]) { console.error("Usage: --tailscale name login"); process.exit(1); }
-  a.users[n].tailscale = argv[2]; saveAuth(a); console.log(`${argv[2]} now opens ${n}'s Saga through Tailscale.`); process.exit(0);
+  a.users[n].tailscale = argv[2]; saveAuth(a); console.log(`${argv[2]} opens ${n}'s Saga through Tailscale without a password, once SAGA_TRUST_TAILSCALE=1 is set in the service (see README).`); process.exit(0);
 } else {
   http.createServer(handler(false)).listen(PORT, HOST, () => console.log(`Saga website on http://${HOST}:${PORT} for your tailnet (files in ${DATA})`));
   if (PUBLIC_PORT) http.createServer(handler(true)).listen(PUBLIC_PORT, HOST, () => console.log(`Public entrance on http://${HOST}:${PUBLIC_PORT}: ${AUTH ? "password needed" : "closed until a password is set"}`));

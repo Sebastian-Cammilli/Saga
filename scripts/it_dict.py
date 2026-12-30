@@ -476,7 +476,7 @@ D.update({"Get it": "Scaricala", "For you": "Per te", "Film": "Film", "From frie
 "Your Saga website (site/ folder, on your Pi): the phone and the website keep the same library, games, books, Doctor Who and sync data. Changes on both sides are merged, entry by entry.": "Il tuo sito Saga (cartella site/, sul tuo Pi): telefono e sito tengono la stessa libreria, giochi, libri, Doctor Who e dati di sincronizzazione. Le modifiche dai due lati vengono unite, voce per voce.",
 "Through Tailscale (.ts.net) or your public address. Plain http:// works only for .ts.net addresses.": "Tramite Tailscale (.ts.net) o il tuo indirizzo pubblico. Il semplice http:// funziona solo per gli indirizzi .ts.net.",
 "Sync key": "Chiave di sincronizzazione",
-"Printed by  node server.js --set-password  on the server (needed for a public address; through Tailscale it works without one).": "Stampata da  node server.js --set-password  sul server (serve per un indirizzo pubblico; tramite Tailscale funziona anche senza).",
+"Printed by  node server.js --key your-name  on the server. A new password there makes a new key.": "Stampata da  node server.js --key tuo-nome  sul server. Una nuova password lì crea una nuova chiave.",
 "Sync with the website by itself": "Sincronizza da solo con il sito", "After each sync, when you open the app, and a little after you change something.": "Dopo ogni sincronizzazione, quando apri l'app e poco dopo che cambi qualcosa.",
 "Sync with the website now": "Sincronizza ora con il sito",
 "Share my films, series, games and books with the other people on this website": "Condividi i miei film, serie, giochi e libri con le altre persone su questo sito",
@@ -524,7 +524,7 @@ P += [(r"You and (.+)", "Tu e $1"), (r"games (.+) finished", "giochi finiti da $
 P += [(rf"{N} titles and {N} games were only on a list, not rated: back to To watch / Wishlist", "$1 titoli e $2 giochi erano solo in una lista, senza voto: tornati in Da vedere / Lista desideri")]
 P += [(r"the phone can't find (\S+)\. With Tailscale off, the address works only while Funnel is on \(on the Pi: tailscale funnel status\)", "il telefono non trova $1. Con Tailscale spento, l'indirizzo funziona solo se Funnel è attivo (sul Pi: tailscale funnel status)"),
   (r"(.+)\. An address ending in :8443 works only with Tailscale on: from anywhere, use it without :8443", "$1. Un indirizzo che finisce con :8443 funziona solo con Tailscale acceso: da ovunque, usalo senza :8443"),
-  (r"the website refused the sync key \((\d+)\): copy it again from the server \(node server\.js --set-password\)", "il sito ha rifiutato la chiave di sincronizzazione ($1): copiala di nuovo dal server (node server.js --set-password)"),
+  (r"the website refused the sync key \((\d+)\): a new password makes a new key, so copy it again from the server \(node server\.js --key your-name\)", "il sito ha rifiutato la chiave di sincronizzazione ($1): una nuova password crea una nuova chiave, quindi copiala di nuovo dal server (node server.js --key tuo-nome)"),
   (r"(.+)\. Is the address the one from tailscale funnel status, starting with https://\?", "$1. L'indirizzo è quello di tailscale funnel status, che inizia con https://?")]
 D.update({"Import my list from a note": "Importa la mia lista da una nota", "Pick the .txt": "Scegli il .txt", "Check first": "Controlla prima", "Put back the built-in marks": "Rimetti i segni incorporati",
 "Lines like “12. The Aztecs (8)” under headings like “------S1------”, as you keep them in Samsung Notes. A rating marks the story done with that rating (the note's rating wins over Saga's); an empty () leaves Saga's mark alone; “-[Polly]”, ⤵️ and Avg. lines are ignored. A copy of everything is kept first.": "Righe come “12. The Aztecs (8)” sotto intestazioni come “------S1------”, come le tieni in Samsung Notes. Un voto segna la storia come fatta con quel voto (il voto della nota vince su quello di Saga); un () vuoto lascia com'è il segno in Saga; “-[Polly]”, ⤵️ e le righe Avg. vengono ignorati. Prima si tiene una copia di tutto.",
@@ -947,3 +947,10 @@ D.update({
 D.update({
   "Reads your release radar sheet every 6 hours and after a sync (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card.": "Legge il foglio del radar delle uscite ogni 6 ore e dopo una sincronizzazione (Impostazioni › Account e sincronizzazione › Radar delle uscite), per le date nelle pagine dei titoli e la scheda in Home.",
 })
+D.update({
+  "the website asked for the sync key, since 0.9.10 through Tailscale too: put it in Settings › Accounts and sync › Saga website (on the server: node server.js --key your-name)": "il sito ha chiesto la chiave di sincronizzazione, dalla 0.9.10 anche tramite Tailscale: mettila in Impostazioni › Account e sincronizzazione › Sito di Saga (sul server: node server.js --key tuo-nome)",
+  "only the owner of this website can reach its own machine and network": "solo il proprietario di questo sito può raggiungere la sua macchina e la sua rete",
+})
+P += [(r"Saga wasn't updated: it isn't signed\. Nothing was changed\.", "Saga non è stata aggiornata: l'aggiornamento non è firmato. Non è cambiato nulla."),
+  (r"Saga wasn't updated: the signature isn't from Saga's key\. Nothing was changed\.", "Saga non è stata aggiornata: la firma non è della chiave di Saga. Non è cambiato nulla."),
+  (r"Saga wasn't updated: (.+)\. Nothing was changed\.", "Saga non è stata aggiornata: $1. Non è cambiato nulla.")]
