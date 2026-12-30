@@ -3,7 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 KS=${KS:?path to upload.jks}; export KSPW=${KSPW:?keystore password}
-VERSION_CODE=${VERSION_CODE:-121}; VERSION_NAME=${VERSION_NAME:-1.2}
+# 0.9.10: the version comes from web/app.js and Android's number from the version (scripts/version_code.py), never typed by hand
+APP_VERSION=$(sed -n 's/^ *const VERSION = "\([0-9.]*\)".*/\1/p' web/app.js | head -1)
+VERSION_NAME=${VERSION_NAME:-$APP_VERSION}
+[ "$VERSION_NAME" = "$APP_VERSION" ] || { echo "VERSION_NAME is $VERSION_NAME but web/app.js says $APP_VERSION"; exit 1; }
+DERIVED=$(python3 scripts/version_code.py "$VERSION_NAME")
+[ -z "${VERSION_CODE:-}" ] || [ "$VERSION_CODE" = "$DERIVED" ] || { echo "VERSION_CODE $VERSION_CODE isn't $DERIVED (scripts/version_code.py): leave it out"; exit 1; }
+VERSION_CODE=$DERIVED
 # EDITION=own: Banta's app (her keys, lists and data). EDITION=blank: the shareable starter, with none of her data,
 # its own package id (installs next to hers) and its own link scheme.
 EDITION=${EDITION:-own}
