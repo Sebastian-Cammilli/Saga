@@ -12,7 +12,9 @@ try {
   const pub = path.join(T, "pub"), bare = path.join(T, "hub.git"), pi = path.join(T, "pi"), g = (...a) => run("git", ["-C", pub, ...a]);
   fs.mkdirSync(path.join(pub, "site"), { recursive: true }); fs.mkdirSync(path.join(pub, "web")); run("git", ["init", "-q", "-b", "main", pub]);
   for (const f of ["pull.sh", "verify-update.js", "update.sh"]) fs.copyFileSync(path.join(ROOT, "site", f), path.join(pub, "site", f));
-  fs.writeFileSync(path.join(pub, "site/update-key.pem"), run("openssl", ["ec", "-in", key, "-pubout"]) + "\n");
+  const J = "java/com/banta/canonsync/Ota.java", pem = k => run("openssl", ["ec", "-in", k, "-pubout"]).replace(/-----.*-----|\s/g, "");
+  fs.mkdirSync(path.join(pub, path.dirname(J)), { recursive: true });
+  const putKey = k => fs.writeFileSync(path.join(pub, J), `    static final String PUB = "${pem(k)}";\n`); putKey(key);
   const ver = v => fs.writeFileSync(path.join(pub, "web/app.js"), `const VERSION = "${v}";\n`);
   const sign = (k = key) => run(PY, [path.join(ROOT, "scripts/sign_site.py"), pub, k]);
   const commit = m => { g("add", "-A"); g("commit", "-q", "--allow-empty", "-m", m); return g("rev-parse", "HEAD"); }, push = () => g("push", "-q", "-f", "hub", "HEAD:main");
@@ -29,7 +31,7 @@ try {
   attack("a removed file", /is missing/, () => fs.rmSync(path.join(pub, "site/update.sh")));
   attack("no signature at all", /isn't signed/, () => { ver("0.9.10"); fs.rmSync(path.join(pub, "update"), { recursive: true }); });
   attack("signed with someone else's key", /isn't from Saga's key/, () => { ver("0.9.10"); sign(wrong); });
-  attack("someone else's key, brought along in the update", /isn't from Saga's key/, () => { ver("0.9.10"); fs.writeFileSync(path.join(pub, "site/update-key.pem"), run("openssl", ["ec", "-in", wrong, "-pubout"]) + "\n"); sign(wrong); });
+  attack("someone else's key, brought along in the update", /isn't from Saga's key/, () => { ver("0.9.10"); putKey(wrong); sign(wrong); });
   attack("a verifier that says yes to everything", /isn't the signed one/, () => fs.writeFileSync(path.join(pub, "site/verify-update.js"), "process.exit(0)"));
   attack("a link instead of a file", /isn't a normal file/, () => fs.symlinkSync("/etc/passwd", path.join(pub, "web/x.js")));
   attack("the list edited after signing", /isn't from Saga's key/, () => fs.appendFileSync(path.join(pub, "update/site-manifest.json"), " "));
@@ -41,7 +43,6 @@ try {
   // a history that was rewritten isn't merged even when signed
   { reset(); g("checkout", "-q", "--orphan", "other"); ver("0.9.11"); sign(); commit("other history"); push(); const was = at(), r = pull(); ok(r.code !== 0 && at() === was, "a signed release that doesn't follow from the installed one isn't merged"); g("checkout", "-q", "-f", "main"); }
   ok(/pull\.sh/.test(fs.readFileSync(path.join(ROOT, "site/update.sh"), "utf8")) && /pull\.sh/.test(fs.readFileSync(path.join(ROOT, "site/auto-update.sh"), "utf8")) && /pull\.sh/.test(fs.readFileSync(path.join(ROOT, "site/server.js"), "utf8")) && !/git pull/.test(["update.sh", "auto-update.sh", "pull.sh", "server.js"].map(f => fs.readFileSync(path.join(ROOT, "site", f), "utf8").replace(/^\s*(#|\/\/).*$/gm, "")).join("\n")), "update.sh, the 6-hourly update and the button all go through the check");
-  { const o = /PUB = "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "java/com/banta/canonsync/Ota.java"), "utf8"))[1], p = fs.readFileSync(path.join(ROOT, "site/update-key.pem"), "utf8").replace(/-----.*-----|\s/g, ""); ok(o === p, "the website trusts the same key as the phone app"); }
 
   // ---- Android's number: always higher for a newer version
   const code = v => { const r = spawnSync(PY, [path.join(ROOT, "scripts/version_code.py"), v]); return r.status === 0 ? +String(r.stdout) : null; };
@@ -88,6 +89,6 @@ public class OtaCheck {
     ok(r === "order | none,false,,true | none,false,,true | 0.9.11,true,0.9.11,true | none,false,,true | 9100", "the phone: 0.9.10 > 0.9.9; saved screens no newer than the app are ignored and deleted, newer ones used, your data untouched: " + r);
   }
   // ---- nothing secret in what gets packed
-  { const z = path.join(ROOT, "scripts/source_zip.sh"); if (fs.existsSync(path.join(ROOT, "private/ota_key.pem"))) { const f = path.join(T, "src.zip"); run("bash", [z, f]); const l = run("unzip", ["-Z1", f], { maxBuffer: 1 << 28 }); ok(!/ota_key|\.jks$|\.keystore$|keychk|ANDROID_KEYSTORE/im.test(l) && /apkbuild\/web\/app\.js/.test(l) && /site\/update-key\.pem/.test(l), "the source zip has the public key and no signing key"); } }
+  { const z = path.join(ROOT, "scripts/source_zip.sh"); if (fs.existsSync(path.join(ROOT, "private/ota_key.pem"))) { const f = path.join(T, "src.zip"); run("bash", [z, f]); const l = run("unzip", ["-Z1", f], { maxBuffer: 1 << 28 }); ok(!/ota_key|\.jks$|\.keystore$|keychk|ANDROID_KEYSTORE/im.test(l) && /apkbuild\/web\/app\.js/.test(l), "the source zip has the app and no signing key"); } }
   console.log("SIGNED UPDATE AND VERSION TESTS PASSED");
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
