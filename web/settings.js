@@ -62,7 +62,7 @@
         ${window.__sagaWeb ? `<p class="small" style="margin:0">You're on the website${window.__sagaWeb.user ? ` as <b>${A.esc(window.__sagaWeb.user)}</b>` : ""}. <a href="api/auth/logout">Sign out</a></p>` : ""}
         <p class="small muted" style="margin:0">Your Saga website (site/ folder, on your Pi): the phone and the website keep the same library, games, books, Doctor Who and sync data. Changes on both sides are merged, entry by entry.</p>
         ${field("web_sync_url", "Website address", { placeholder: "https://raspberrypi.your-tailnet.ts.net:8443", hint: "Through Tailscale (.ts.net) or your public address. Plain http:// works only for .ts.net addresses." })}
-        ${field("web_sync_key", "Sync key", { secret: true, hint: "Printed by  node server.js --set-password  on the server (needed for a public address; through Tailscale it works without one)." })}
+        ${field("web_sync_key", "Sync key", { secret: true, hint: "Printed by  node server.js --key your-name  on the server. A new password there makes a new key." })}
         <label class="switch"><input type="checkbox" data-setting="web_sync_auto" ${A.db.get("web_sync_auto", "1") === "1" ? "checked" : ""}><span>Sync with the website by itself<small class="muted" style="display:block">After each sync, when you open the app, and a little after you change something.</small></span></label>
         <button class="btn" data-action="websync" ${A.db.get("web_sync_url") ? "" : "disabled"}>${A.icon("sync")}Sync with the website now</button>
         ${window.__sagaWeb || A.db.get("web_sync_url") ? `<button class="btn small" data-action="webhist">${A.icon("undo")}History of changes</button><button class="btn small" data-action="webadmin">${A.icon("box")}Website status (owner)</button>` : ""}
