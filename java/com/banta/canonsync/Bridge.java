@@ -788,6 +788,10 @@ public class Bridge {
     // every second until it returns something other than null/"" or the timeout passes.
     @JavascriptInterface
     public void browse(String id, String url, String probe, int timeoutMs) {
+        if (Ota.STORE) {
+            deliver("__httpDone", id, "{\"status\":0,\"value\":null,\"error\":\"not in the Google Play edition\"}");
+            return;
+        }
         if (act == null) {
             deliver("__httpDone", id, "{\"status\":0,\"value\":null,\"error\":\"the in-app browser only works with the app open\"}");
             return;
@@ -1216,6 +1220,7 @@ public class Bridge {
     // the old Games / Doctor Who screens, kept for one version so their data can be brought over again
     @JavascriptInterface
     public void openClassic(String app) {
+        if (Ota.STORE) return; // not in the Google Play edition
         try {
             Intent i = new Intent().setClassName(ctx, Switch.target(app));
             i.addFlags(0x10000000);

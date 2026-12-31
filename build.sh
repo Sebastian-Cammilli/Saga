@@ -13,13 +13,19 @@ VERSION_CODE=$DERIVED
 # EDITION=own: Banta's app (her keys, lists and data). EDITION=blank: the shareable starter, with none of her data,
 # its own package id (installs next to hers) and its own link scheme.
 EDITION=${EDITION:-own}
+# EDITION=play: the starter for Google Play, as an app bundle (out/Saga.aab). Same package id and key as the starter, so it
+# updates installed copies; updates come from Play only, and sites that forbid automated reading are left out (see store/).
+# Needs BUNDLETOOL=/path/to/bundletool.jar.
+STORE=; if [ "$EDITION" = play ]; then STORE=1; EDITION=blank; : "${BUNDLETOOL:?path to bundletool.jar}"; fi
 # personal identifiers the starter must never contain: private/leak_patterns.txt (not in the public repo)
 LEAKS=$(cat private/leak_patterns.txt 2>/dev/null || echo "NO_PRIVATE_PATTERNS_CONFIGURED")
 if [ "$EDITION" = blank ]; then PKG=com.canonsync.starter; SCHEME=canonsyncstarter; else PKG=com.banta.canonsync.app; SCHEME=bantaapps; fi
 J8="java -XX:+UnlockDiagnosticVMOptions -XX:-BytecodeVerificationRemote -XX:-BytecodeVerificationLocal -Xss16m"
 
 rm -rf classes dexout app out && mkdir -p classes dexout out app/assets
-javac --release 8 -Xlint:-options -cp stubs -d classes $(find stubs java -name "*.java")
+JAVA_SRC=java
+if [ -n "$STORE" ]; then JAVA_SRC=out/java; cp -r java out/java; sed -i 's/static final boolean STORE = false;/static final boolean STORE = true;/' out/java/com/banta/canonsync/Ota.java; grep -q 'STORE = true;' out/java/com/banta/canonsync/Ota.java; fi
+javac --release 8 -Xlint:-options -cp stubs -d classes $(find stubs $JAVA_SRC -name "*.java")
 # 0.9.1: Google's own d8 when there is one (D8=/path/to/d8, or the newest in $ANDROID_HOME/build-tools); otherwise the
 # tools/d8-jvm.jar shim around Debian's dx (same classes and methods, checked; no lambdas in the Java code)
 D8=${D8:-}
@@ -34,6 +40,7 @@ cp web/index.html web/boot.js web/style.css web/saga.css web/core.js web/extras.
 python3 scripts/stage_web.py app/assets $([ "$EDITION" = blank ] && echo --blank)
 if [ "$EDITION" = blank ]; then
   printf '/* Shareable build: no personal sources or keys. Everything is entered in Settings. */\nwindow.CANONSYNC_PRESET = {};\n' > app/assets/preset.js
+  [ -z "$STORE" ] || echo 'window.SAGA_STORE = true;' >> app/assets/preset.js
   # Banta's own Trakt API apps: the starter asks for the user's own Client ID instead
   sed -i 's/client_id: "YOUR_TRAKT_CLIENT_ID_PKCE"/client_id: ""/; s/client_id: "YOUR_TRAKT_CLIENT_ID_OOB"/client_id: ""/' app/assets/core.js
   sed -i 's/PKCE \/ Public Client (App 000001)/PKCE (your own Trakt app)/; s/OAuth OOB (App 000002)/OAuth with secret (your own Trakt app)/' app/assets/core.js app/assets/app.js
@@ -244,6 +251,18 @@ cat > app/AndroidManifest.xml <<XML
     </application>
 </manifest>
 XML
+if [ -n "$STORE" ]; then
+  # Play edition: without the old Games and Doctor Who screens (they ask IMDb themselves), and so without the foreground service only they use
+  python3 - <<'PY'
+import re
+p = 'app/AndroidManifest.xml'; t = open(p).read()
+t = re.sub(r'\n *<(activity|service|receiver) android:name="(com\.banta\.gamecheck|it\.banta\.dwcheck)\.[^>]*?(/>|>.*?</\1>)', '', t, flags=re.S)
+t = re.sub(r'\n *<uses-permission android:name="android\.permission\.FOREGROUND_SERVICE\w*"/>', '', t)
+assert 'gamecheck' not in t and 'dwcheck' not in t and 'FOREGROUND' not in t, 'the old screens are still in the manifest'
+open(p, 'w').write(t)
+PY
+  rm -rf app/smali_classes2 app/assets/gc app/assets/dw/index.html
+fi
 cat > app/apktool.yml <<YML
 !!brut.androlib.apk.ApkInfo
 version: 2.9.3
@@ -284,4 +303,15 @@ if [ "$EDITION" = blank ]; then
   if grep -rliE "$LEAKS" out/check; then echo "PERSONAL DATA FOUND IN BLANK BUILD"; exit 1; fi
   if find out/check -name mine.js -o -name gc-mine.js -o -name dw-mine.js | grep -q .; then echo "PERSONAL DATA FOUND IN BLANK BUILD (mine files)"; exit 1; fi
   rm -rf out/check; echo "blank build: no personal data found"
+fi
+if [ -n "$STORE" ]; then
+  # the same app as a bundle: resources and manifest in Play's (protobuf) form, checked by bundletool, signed with the same key
+  AAPT2=${AAPT2:-tools/aapt2}
+  rm -rf out/base && mkdir -p out/base/manifest out/base/dex
+  "$AAPT2" convert --output-format proto -o out/proto.apk out/unsigned.apk
+  (cd out/base && unzip -q ../proto.apk && mv AndroidManifest.xml manifest/ && mv classes*.dex dex/ && rm -rf META-INF && zip -qr ../base.zip .)
+  java -jar "$BUNDLETOOL" build-bundle --modules=out/base.zip --output=out/Saga.aab --overwrite
+  java -jar "$BUNDLETOOL" validate --bundle=out/Saga.aab > /dev/null
+  jarsigner -keystore "$KS" -storepass:env KSPW -keypass:env KSPW -digestalg SHA-256 -sigalg SHA256withRSA out/Saga.aab upload > /dev/null
+  jarsigner -verify out/Saga.aab | grep -q "jar verified" && echo "app bundle: out/Saga.aab"
 fi

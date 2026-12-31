@@ -35,7 +35,11 @@
         <div class="small ${A.db.get("token") ? "" : "muted"}" style="${A.db.get("token") ? "color:var(--ok)" : ""}">${A.db.get("token") ? "Signed in. Private data will sync." : "Not signed in."}</div>
         <label class="switch"><input type="checkbox" data-setting="trakt_push" ${A.db.get("trakt_push") === "1" ? "checked" : ""} ${A.db.get("token") ? "" : "disabled"}><span>When I mark something as seen here, mark it watched on Trakt too<small class="muted" style="display:block">Needs the sign-in above. Each title's sheet also gets Trakt buttons.</small></span></label>
       </section>
-      <section class="stack">
+      ${window.SAGA_STORE ? `<section class="stack">
+        <h2>IMDb</h2>
+        <p class="small muted">Export your ratings or lists on IMDb and import the file in Settings › Import and export.</p>
+      </section>
+` : `<section class="stack">
         <h2>IMDb</h2>
         <p class="small muted">Saga opens IMDb pages in a hidden browser, like visiting them in Chrome. To sync private lists and your ratings, sign in once.</p>
         <div class="row wrap"><button class="btn" data-action="imdbsignin">Sign in to IMDb</button>
@@ -44,7 +48,7 @@
         ${field("imdb_lists", "Public lists and your watchlist link, one per line. Titles here count as already planned, not missing", { area: true, placeholder: "https://www.imdb.com/list/ls100000001/" })}
         <button class="btn quiet" data-action="imdbfull">Read all my ratings again</button>
         <p class="small muted">Once you have 1,000 or more IMDb ratings in Saga, a sync reads only your newest 500 (it keeps the screen responsive). Use this now and then to catch ratings you removed on IMDb; it takes a few minutes.</p>
-      </section>
+      </section>`}
       <section class="stack">
         <h2>Steam</h2>
         ${field("steam_profile", "Steam profile link or custom name", { placeholder: "https://steamcommunity.com/id/yourname", hint: "Your owned games and hours come in at every sync. In Steam › Edit profile › Privacy, My profile and Game details must be Public." })}
@@ -235,13 +239,13 @@
         <p class="small muted" style="margin:0">Saga ${A.esc(A.VERSION)}, pre-alpha.</p>
         <p class="small muted" style="margin:0">This product uses the TMDB API but is not endorsed or certified by TMDB. Other data comes from Trakt, IMDb, TVmaze, Jikan, AniList, Open Library, Google Books, Steam, IsThereAnyDeal and CheapShark.</p>
         <button class="btn small" data-action="whatsnew">What's new</button>
-        <button class="btn small" data-action="updcheck">Check for updates</button>
+        ${window.SAGA_STORE ? "" : `<button class="btn small" data-action="updcheck">Check for updates</button>`}
         ${A.Native.otaInfo() ? (() => { const oi = A.Native.otaInfo(); return `<label class="switch"><input type="checkbox" data-action="otaauto" ${A.db.get("ota_auto", "1") === "1" ? "checked" : ""}><span>Update by itself<small class="muted" style="display:block">New screens and features download in the background (checked against Saga's signing key) and start the next time you open Saga. No install. Only changes to the Android part still come as an APK.${oi.active ? ` Now running update ${A.esc(oi.active)} on app ${A.esc(oi.apk)}.` : ""}${oi.disabled ? ` Update ${A.esc(oi.disabled)} didn't start and was put aside.` : ""}</small></span></label>${oi.active ? `<button class="btn quiet small" data-action="otareset">Go back to the built-in screens</button>` : ""}`; })() : ""}
       </section>
       <section>
         <h2>Data</h2>
         <button class="btn danger" data-action="clear">Clear imported data</button>
-        <p class="small muted">Removes synced and imported titles, scans and caches. Keeps your settings and the titles you marked as seen. Keys are stored only on this phone, unencrypted.</p>
+        <p class="small muted">Removes synced and imported titles, scans and caches. Keeps your settings and the titles you marked as seen. Keys are stored only on this phone, encrypted.</p>
         <p class="small muted">Saga ${A.VERSION}${A.Native.native ? "" : " (browser preview)"}</p>
       </section>`;
   }

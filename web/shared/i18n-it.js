@@ -292,7 +292,7 @@ window.BANTA_IT = {
 "Show sync and scan progress as a notification": "Mostra l'avanzamento di sincronizzazioni e scansioni come notifica",
 "Show the next two weeks on Home": "Mostra le prossime due settimane in Home",
 "Clear imported data": "Cancella i dati importati",
-"Removes synced and imported titles, scans and caches. Keeps your settings and the titles you marked as seen. Keys are stored only on this phone, unencrypted.": "Rimuove titoli sincronizzati e importati, scansioni e cache. Mantiene le impostazioni e i titoli segnati come visti. Le chiavi restano solo su questo telefono, non cifrate.",
+"Removes synced and imported titles, scans and caches. Keeps your settings and the titles you marked as seen. Keys are stored only on this phone, encrypted.": "Rimuove titoli sincronizzati e importati, scansioni e cache. Mantiene le impostazioni e i titoli segnati come visti. Le chiavi restano solo su questo telefono, cifrate.",
 "Hidden franchises": "Franchise nascosti",
 "Franchises you hide on the Missing tab appear here.": "Qui compaiono i franchise che nascondi nella scheda Canon.",
 "Not canon": "Non canonico",
@@ -1564,7 +1564,9 @@ window.BANTA_IT = {
 "read": "letti",
 "reading": "in lettura",
 "owned, unplayed": "posseduti, mai giocati",
-"On pace.": "In linea con l'obiettivo."
+"On pace.": "In linea con l'obiettivo.",
+"Connect Trakt": "Collega Trakt",
+"Export your ratings or lists on IMDb and import the file in Settings › Import and export.": "Esporta i voti o le liste da IMDb e importa il file in Impostazioni › Importa ed esporta."
 };
 window.BANTA_IT_PAT = [
 [

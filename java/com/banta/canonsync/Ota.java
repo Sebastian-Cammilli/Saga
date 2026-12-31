@@ -29,6 +29,9 @@ import java.util.zip.GZIPInputStream;
 final class Ota {
     // what the Android side offers the pages; a bundle that needs more waits for a new APK
     static final int SHELL = 1;
+    // Google Play edition (build.sh, EDITION=play, sets this to true): updates come from Google Play only, so no
+    // screen updates are downloaded or used, and no pages are opened in the hidden browser
+    static final boolean STORE = false;
     static final String PUB = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0cFR5t1IfuDcyiZqmjo/el+BP5k/wEglfjeAvyvZOt7ro2rUUihvsKOxSax0RltmZY4I+LrwkAeCtde2W2NJvA==";
     static final String ASSET = "file:///android_asset/";
 
@@ -78,6 +81,7 @@ final class Ota {
         if (looked) return active;
         looked = true;
         active = null;
+        if (STORE) return null;
         try {
             SharedPreferences p = prefs(c);
             String v = p.getString("version", "");
@@ -200,6 +204,7 @@ final class Ota {
 
     // download, check and unpack; the new screens are used from the next start (or a reload)
     static String install(Context c, String bundleUrl, String sigUrl) {
+        if (STORE) return "error:this edition is updated by Google Play";
         try {
             byte[] gz = fetch(bundleUrl);
             String sigText = new String(fetch(sigUrl), "UTF-8").trim();

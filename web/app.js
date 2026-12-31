@@ -504,6 +504,9 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
+  // the Google Play edition (preset.js sets it, see build.sh EDITION=play): no updates of its own, and no reading of sites
+  // whose terms don't allow it. Files you export from them yourself can still be imported, and links to them still open.
+  const STORE = !!window.SAGA_STORE, STORE_OFF = /^https?:\/\/([a-z0-9-]+\.)*(imdb\.com|media-imdb\.com|justwatch\.com|blu-ray\.com|howlongtobeat\.com)(\/|$)/i;
   const VERSION = "0.9.11";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
@@ -592,6 +595,7 @@
     }
     async function http(method, url, opt = {}) {
       url = httpsUrl(url); // the app allows HTTPS only
+      if (STORE && STORE_OFF.test(url)) return { status: 0, headers: {}, body: "", error: "not in the Google Play edition" };
       const headers = opt.headers || {}, body = opt.body || "";
       if (!opt._noPi && PI_CACHED.test(url)) { const t0 = Date.now(), r = await viaPi(method, url, body); if (r) return counted(url, r, t0); }
       if (A) {
@@ -647,7 +651,7 @@
         setTimeout(() => { if (pending.has(id)) { try { if (A.cancelBrowse) A.cancelBrowse(id); } catch (e) { /* older app */ } setTimeout(() => { const f = pending.get(id); if (f) { pending.delete(id); f({ status: 0, value: null, error: "timeout" }); } }, 3000); } }, (timeoutMs || 35000) + 30000);
       });
     }
-    if (A && A.browse) http.browse = browse;
+    if (A && A.browse && !STORE) http.browse = browse;
     http.cancelBrowse = () => { try { if (A && A.cancelBrowse) A.cancelBrowse(""); } catch (e) { /* older app */ } };
 
     // 0.6.9.5: a screen update (signed bundle), downloaded and checked by the Android side
@@ -655,7 +659,7 @@
       if (!(A && A.otaInstall)) return Promise.resolve("error:this app can't take screen updates");
       return new Promise(res => { const id = "o" + (++seq); pending.set(id, r => res(r && r.value != null ? String(r.value) : "error:" + ((r && r.error) || "no answer"))); A.otaInstall(id, bundleUrl, sigUrl); });
     }
-    const otaInfo = () => { try { return A && A.otaInfo ? JSON.parse(A.otaInfo()) : null; } catch (e) { return null; } };
+    const otaInfo = () => { if (STORE) return null; try { return A && A.otaInfo ? JSON.parse(A.otaInfo()) : null; } catch (e) { return null; } };
     const mem = {};
     return {
       native: !!A,
@@ -732,6 +736,8 @@
                            // keys and tokens: encrypted with the phone's Keystore when this Android build offers it
                            secrets: window.Android && Android.secretsLoad ? { load: () => Android.secretsLoad(), save: t => Android.secretsSave(t) } : null });
   // Personal defaults and keys come from preset.js; the shareable build ships that file empty.
+  // Google Play edition: an IMDb account from another edition stays saved, but isn't read
+  if (STORE) { const get = db.get.bind(db), off = new Set(["imdb_user", "imdb_lists", "upd_ver"]); db.get = (k, d) => (off.has(k) ? (d === undefined ? "" : d) : get(k, d)); }
   const OWN = window.CANONSYNC_PRESET || {};
   const defaults = Object.assign({
     profile: DEFAULT_PROFILE, client_id: C.PROFILES[DEFAULT_PROFILE].client_id,
@@ -1137,6 +1143,7 @@
   // and uses them from the next start. Only a change to the Android part still needs an APK.
   const OTA_BASE = "https://raw.githubusercontent.com/Sebastian-Cammilli/Saga/main/update/";
   async function otaCheck(loud) {
+    if (STORE) return ""; // Google Play does the updates
     const info = Native.otaInfo();
     if (!info) return checkUpdate(loud);
     if (!loud && Date.now() - (+db.get("ota_at", "0") || 0) < 12 * 3600e3) return db.get("ota_ready", "");

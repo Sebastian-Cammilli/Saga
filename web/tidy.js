@@ -118,10 +118,10 @@
         <div class="row wrap"><button class="btn" data-action="backupsave">${A.icon("upload")}Save a copy</button><button class="btn" data-action="backuppick">Restore from a file</button></div>
         <p class="small muted">Restore also takes backups from CanonSync, GameCheck, DW Canon and BookCheck.</p>
         ${autos.length ? `<div class="small muted">Weekly copies kept on this phone:</div>${autos.map(b => `<div class="row"><span class="grow small">${A.esc(new Date(b.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric" }))}</span><button class="btn quiet small" data-action="backupauto" data-slot="${b.slot}">Restore</button></div>`).join("")}` : ""}
-        <h3 style="margin-top:12px">The old Games and Doctor Who screens</h3>
+${window.SAGA_STORE ? "" : `        <h3 style="margin-top:12px">The old Games and Doctor Who screens</h3>
         <p class="small muted">Your data was brought over when 5.0 first started. If something looks missing, open the old screen once (it saves a copy as it opens), come back, and bring it over again: this replaces what's in the new section.</p>
         <div class="row wrap"><button class="btn small" data-action="classic" data-v="games">Open old Games</button><button class="btn small" data-action="reimport" data-v="games">Bring games over again</button>
-          <button class="btn small" data-action="classic" data-v="dw">Open old Doctor Who</button><button class="btn small" data-action="reimport" data-v="dw">Bring Doctor Who marks over again</button></div>
+          <button class="btn small" data-action="classic" data-v="dw">Open old Doctor Who</button><button class="btn small" data-action="reimport" data-v="dw">Bring Doctor Who marks over again</button></div>`}
         <h3 style="margin-top:12px">Export for other sites</h3>
         <div class="row wrap"><button class="btn small" data-action="export" data-v="letterboxd">Letterboxd (films)</button><button class="btn small" data-action="export" data-v="imdb">IMDb / Trakt ratings</button>
           <button class="btn small" data-action="export" data-v="goodreads">Goodreads (books)</button><button class="btn small" data-action="export" data-v="games">Games (CSV)</button></div>

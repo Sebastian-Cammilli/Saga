@@ -39,7 +39,7 @@
   async function netTest() {
     A.ui.netTesting = true; A.ui.netTest = null; A.render();
     const http = A.C.robust(A.Native.http, { timeout: 12000, tries: 1 });
-    A.ui.netTest = await Promise.all(NET_HOSTS.map(async ([name, url]) => {
+    A.ui.netTest = await Promise.all(NET_HOSTS.filter(h => !(window.SAGA_STORE && /imdb\.com|justwatch|blu-ray/.test(h[1]))).map(async ([name, url]) => {
       const t0 = Date.now();
       let r; try { r = await http("GET", url, {}); } catch (e) { r = { status: 0, error: e.message }; }
       const ms = Date.now() - t0;

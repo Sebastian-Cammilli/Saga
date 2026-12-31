@@ -107,7 +107,7 @@
       ${web() ? "" : `<section class="card"><h2>Notifications</h2>${sw('data-setupnotif="1"', A.db.get("bg_enabled", "1") === "1", "Tell me when something new is out", "New films and seasons of what you follow, checked twice a day. Off unless you turn it on.")}</section>`}
       <section class="card"><h2>Do you already have a list somewhere?</h2><p class="small muted">Optional: you can also start empty and add titles as you go.</p>
         <div class="setlist">${row("settings", "importhub", "upload", "Import a file", "Letterboxd, Goodreads, Steam, MyAnimeList and more, or a Saga backup")}
-        ${row("settings", "accounts", "sync", "Connect Trakt or IMDb", "Your ratings, watchlist and history")}
+        ${row("settings", "accounts", "sync", window.SAGA_STORE ? "Connect Trakt" : "Connect Trakt or IMDb", "Your ratings, watchlist and history")}
         ${web() ? "" : row("settings", "website", "box", "Connect my Saga website", "What's already on your website comes to this phone")}</div></section>
       <button class="btn primary block setgo" data-action="setupdone">Start using Saga</button></div>`;
   }
