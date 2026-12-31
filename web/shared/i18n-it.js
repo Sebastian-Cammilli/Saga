@@ -143,7 +143,7 @@ window.BANTA_IT = {
 "Search above to add titles. Mark what you've seen, keep a watchlist, tick episodes as you go and log every rewatch with its date.": "Cerca qui sopra per aggiungere titoli. Segna cosa hai visto, tieni una lista da vedere, spunta gli episodi man mano e registra ogni nuova visione con la data.",
 "Import from another app": "Importa da un'altra app",
 "Add my IMDb and Trakt titles": "Aggiungi i miei titoli IMDb e Trakt",
-"Watching": "Guardare",
+"Watching": "In visione",
 "Watchlist": "Da vedere",
 "Watched": "Visto",
 "Dropped": "Abbandonato",
@@ -383,7 +383,7 @@ window.BANTA_IT = {
 "Find": "Trova",
 "Want": "Da leggere",
 "Read": "Letto",
-"Reading": "Leggere",
+"Reading": "In lettura",
 "DNF": "Abbandonato",
 "Want to read": "Da leggere",
 "Did not finish": "Non finito",
@@ -526,7 +526,7 @@ window.BANTA_IT = {
 "Owned, not finished": "Posseduto, non finito",
 "Ownership": "Possesso",
 "Backlog": "Arretrati",
-"Playing": "Giocare",
+"Playing": "In gioco",
 "Completed": "Completato",
 "Retired": "Abbandonato",
 "Replays": "Rigiocate",
@@ -968,7 +968,7 @@ window.BANTA_IT = {
 "New list": "Nuova lista",
 "Games you own and haven't started": "Giochi che possiedi e non hai iniziato",
 "watched": "visto",
-"played": "giocato",
+"played": "giocate",
 "Episodes of shows you've watched, from TMDB, plus missing canon with a release date.": "Episodi delle serie che hai visto, da TMDB, più il canone mancante con una data di uscita.",
 "In a subscription": "In un abbonamento",
 "Has a remake": "Ha un remake",
@@ -1507,7 +1507,64 @@ window.BANTA_IT = {
 "Google turned this key down. Saga no longer tries it on its own: AI steps use copy and paste until you paste a new key or Test Gemini key works.": "Google ha rifiutato questa chiave. Saga non la prova più da sola: i passaggi con l'IA usano il copia e incolla finché non incolli una chiave nuova o «Prova la chiave Gemini» funziona.",
 "Reads your release radar sheet every 6 hours and after a sync (Settings › Accounts and sync › Release radar), for the dates on title pages and the Home card.": "Legge il foglio del radar delle uscite ogni 6 ore e dopo una sincronizzazione (Impostazioni › Account e sincronizzazione › Radar delle uscite), per le date nelle pagine dei titoli e la scheda in Home.",
 "the website asked for the sync key, since 0.9.10 through Tailscale too: put it in Settings › Accounts and sync › Saga website (on the server: node server.js --key your-name)": "il sito ha chiesto la chiave di sincronizzazione, dalla 0.9.10 anche tramite Tailscale: mettila in Impostazioni › Account e sincronizzazione › Sito di Saga (sul server: node server.js --key tuo-nome)",
-"only the owner of this website can reach its own machine and network": "solo il proprietario di questo sito può raggiungere la sua macchina e la sua rete"
+"only the owner of this website can reach its own machine and network": "solo il proprietario di questo sito può raggiungere la sua macchina e la sua rete",
+"Set up Saga": "Imposta Saga",
+"One minute. Everything here can be changed later in Settings.": "Un minuto. Tutto si può cambiare dopo, in Impostazioni.",
+"Language and country": "Lingua e paese",
+"Country": "Paese",
+"The country is for release dates and where to watch.": "Il paese serve per le date di uscita e per dove guardare.",
+"What do you want to keep track of?": "Che cosa vuoi seguire?",
+"Films and series": "Film e serie",
+"Always on, anime too": "Sempre attivi, anche gli anime",
+"Backlog, playthroughs, prices": "Da giocare, partite, prezzi",
+"Books and manga, with the page you're at": "Libri e manga, con la pagina a cui sei",
+"Your listening, from Last.fm or Spotify": "I tuoi ascolti, da Last.fm o Spotify",
+"Every story, in every medium": "Ogni storia, in ogni formato",
+"Tell me when something new is out": "Avvisami quando esce qualcosa di nuovo",
+"New films and seasons of what you follow, checked twice a day. Off unless you turn it on.": "Nuovi film e stagioni di quello che segui, controllati due volte al giorno. Spento finché non lo accendi.",
+"Do you already have a list somewhere?": "Hai già una lista da qualche parte?",
+"Optional: you can also start empty and add titles as you go.": "Facoltativo: puoi anche iniziare da zero e aggiungere i titoli man mano.",
+"Letterboxd, Goodreads, Steam, MyAnimeList and more, or a Saga backup": "Letterboxd, Goodreads, Steam, MyAnimeList e altri, o un backup di Saga",
+"Connect Trakt or IMDb": "Collega Trakt o IMDb",
+"Your ratings, watchlist and history": "I tuoi voti, la watchlist e la cronologia",
+"Connect my Saga website": "Collega il mio sito Saga",
+"What's already on your website comes to this phone": "Quello che è già sul tuo sito arriva su questo telefono",
+"Start using Saga": "Inizia a usare Saga",
+"Tell you when something new is out?": "Vuoi sapere quando esce qualcosa di nuovo?",
+"New films and seasons of what you follow, as a notification.": "Nuovi film e stagioni di quello che segui, con una notifica.",
+"Turn on": "Attiva",
+"No thanks": "No, grazie",
+"Edit Home": "Modifica Home",
+"Choose what Home shows and in which order. A part with nothing to show stays out by itself.": "Scegli che cosa mostra la Home e in che ordine. Una parte senza nulla da mostrare resta fuori da sola.",
+"Move up": "Sposta su",
+"Move down": "Sposta giù",
+"Back to the usual Home": "Torna alla Home normale",
+"Sent by friends": "Inviati dagli amici",
+"New on your services": "Novità sui tuoi servizi",
+"Friends": "Amici",
+"seen": "visti",
+"titles": "titoli",
+"title": "titolo",
+"Find or add a film or series": "Trova o aggiungi un film o una serie",
+"Find or add anime": "Trova o aggiungi anime",
+"Search everywhere for something to add": "Cerca ovunque qualcosa da aggiungere",
+"Type, sort and select": "Tipo, ordine e selezione",
+"Not in your library.": "Non è nella tua libreria.",
+"Find a game": "Trova un gioco",
+"Title, author, series, genre": "Titolo, autore, serie, genere",
+"Google turned this key down. AI steps use copy and paste for now; Saga tries the key again by itself later, or at once with Test Gemini key.": "Google ha rifiutato questa chiave. Per ora i passaggi con l'IA usano il copia e incolla; Saga la riproverà da sola più tardi, o subito con Prova la chiave Gemini.",
+"This is a Claude key: it goes in the Claude box below.": "Questa è una chiave di Claude: va nella casella Claude qui sotto.",
+"This is another service's key: it goes under Other AI services.": "Questa è la chiave di un altro servizio: va in Altri servizi IA.",
+"This is a Google sign-in credential, not a Gemini API key. Make one at aistudio.google.com › Get API key.": "Questa è una credenziale di accesso Google, non una chiave API di Gemini. Creane una su aistudio.google.com › Get API key.",
+"Part of this key is missing: use the copy button in AI Studio, the list there shows it shortened.": "Manca una parte di questa chiave: usa il pulsante di copia in AI Studio, l'elenco lì la mostra accorciata.",
+"Free from aistudio.google.com (Get API key). It's checked as soon as you paste it. Saga only uses free models and paces itself to the free limits; if today's quota runs out it stops and continues tomorrow.": "Gratis su aistudio.google.com (Get API key). Viene controllata appena la incolli. Saga usa solo modelli gratuiti e rispetta i limiti gratuiti; se la quota di oggi finisce si ferma e continua domani.",
+"Oldest": "Più vecchi",
+"Newest": "Più nuovi",
+"Paused": "In pausa",
+"read": "letti",
+"reading": "in lettura",
+"owned, unplayed": "posseduti, mai giocati",
+"On pace.": "In linea con l'obiettivo."
 };
 window.BANTA_IT_PAT = [
 [
@@ -2949,5 +3006,49 @@ window.BANTA_IT_PAT = [
 [
 "Saga wasn't updated: (.+)\\. Nothing was changed\\.",
 "Saga non è stata aggiornata: $1. Non è cambiato nulla."
+],
+[
+"Look everywhere: “(.+)”",
+"Cerca ovunque: “$1”"
+],
+[
+"Look on MyAnimeList: “(.+)”",
+"Cerca su MyAnimeList: “$1”"
+],
+[
+"Look on Steam and IMDb: “(.+)”",
+"Cerca su Steam e IMDb: “$1”"
+],
+[
+"A key starting with AIza has 39 characters, this one has (\\d+): copy it again\\.",
+"Una chiave che inizia con AIza ha 39 caratteri, questa ne ha $1: copiala di nuovo."
+],
+[
+"(\\d{4}(?:-(?:\\d{4})?)?) · Series",
+"$1 · Serie"
+],
+[
+"(\\d{4}) · Film",
+"$1 · Film"
+],
+[
+"(S\\d+ E\\d+ · .+) · (\\d+) aired to watch",
+"$1 · $2 da vedere"
+],
+[
+"(\\d+) books ahead of pace\\.",
+"$1 libri in anticipo sull'obiettivo."
+],
+[
+"(\\d+) books behind\\.",
+"$1 libri in ritardo."
+],
+[
+"(\\d+) books behind\\. About one a week gets you there\\.",
+"$1 libri in ritardo. Ne basta circa uno a settimana."
+],
+[
+"(\\d+) books behind\\. About (\\d+) a week gets you there\\.",
+"$1 libri in ritardo. Ne servono circa $2 a settimana."
 ]
 ];

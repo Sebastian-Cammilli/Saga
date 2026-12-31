@@ -753,7 +753,7 @@ async function main() {
     // the AQ. key problem gets an explanation
     const h5 = async () => resp({ error: { code: 401, status: "UNAUTHENTICATED", message: "Request had invalid authentication credentials.",
       details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "ACCESS_TOKEN_TYPE_UNSUPPORTED" }] } }, 401);
-    await assert.rejects(C.testGemini(h5, "AQ.k", "auto"), /401 UNAUTHENTICATED.*rejecting this AQ\. key.*Google Cloud Console/);
+    await assert.rejects(C.testGemini(h5, "AQ.k", "auto"), /401 UNAUTHENTICATED.*accept this AQ\. key.*new key in AI Studio/);
 
     // key test happy path
     const okH = async (m, url, opt) => m === "GET" ? LIST : resp({ candidates: [{ content: { parts: [{ text: '["ok"]' }] } }] });

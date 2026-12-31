@@ -317,7 +317,10 @@
     const l = unratedList(now); if (!l.length) return "";
     return `<section>${K.head("Rate what you finished")}<div class="listcard">${l.slice(0, 5).map(x => `<div class="item"><div class="grow"><b>${esc(x.title)}</b><div class="small muted">${x.what} · not rated</div></div><button class="btn small" data-action="rateopen" data-app="${x.app}" data-id="${esc(x.id)}">Rate</button><button class="btn quiet small" data-action="rateskip" data-k="${esc(x.key)}" aria-label="Not this one">${K.icon("x")}</button></div>`).join("")}</div>${l.length > 5 ? `<p class="small muted" style="margin:4px 0 0">and ${l.length - 5} more</p>` : ""}</section>`;
   }
-  function homeCards() { let out = ""; for (const f of [tonightHtml, () => (window.SagaRadar ? window.SagaRadar.homeHtml() : ""), streamHtml, goalsHtml, dwHtml, unratedHtml, staleHtml]) { try { out += f(); } catch (e) { /* that card only */ } } return out; }
+  // 0.9.11: by name, so Home can place and hide them one by one
+  const CARDS = { tonight: tonightHtml, radar: () => (window.SagaRadar ? window.SagaRadar.homeHtml() : ""), stream: streamHtml, goals: goalsHtml, dw: dwHtml, unrated: unratedHtml, stale: staleHtml };
+  const homeCard = n => { try { return CARDS[n]() || ""; } catch (e) { return ""; /* that card only */ } };
+  function homeCards() { return Object.keys(CARDS).map(homeCard).join(""); }
   K.mods.tonight = { title: "", act };
-  window.SagaExtras = { waitsFor, unratedList, unratedHtml, staleList, staleHtml, timeData, timeHtml, streamHtml, homeCards, exportHtml, letterboxdCsv, gamesCsv, tonightPicks, progressOf, paceOf, goalSheet };
+  window.SagaExtras = { waitsFor, unratedList, unratedHtml, staleList, staleHtml, timeData, timeHtml, streamHtml, homeCards, homeCard, exportHtml, letterboxdCsv, gamesCsv, tonightPicks, progressOf, paceOf, goalSheet };
 })();

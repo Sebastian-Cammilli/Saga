@@ -83,7 +83,7 @@
       at("saving"); await A.db.settled();
       at("missing canon count"); await A.statusSoon();
       await A.C.breathe(30);
-      at("home screen widget"); try { A.updateWidget(); } catch (e) { /* optional */ }
+      at("home screen widget"); await A.widgetSoon();
       await A.C.breathe(30);
       at("details of new titles"); await runDetails();
       await A.C.breathe(30);

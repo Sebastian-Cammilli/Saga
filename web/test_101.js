@@ -78,6 +78,10 @@ const ago = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const view = () => pg.evaluate(() => document.querySelector("main#view").innerText);
   const text = () => pg.evaluate(() => document.body.innerText + "\n" + ((document.getElementById("overlay") || {}).textContent || ""));
   // 1. a new install: Get started says a TMDB key is optional and what works without it
+  // (0.9.11: after the setup screen)
+  await pg.click('[data-action="setupdone"]');
+  // the list is drawn a moment later on a slow machine (content-visibility): wait for it
+  await pg.waitForFunction(() => /Without it Saga still works/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   let tx = await text();
   if (!/Add a TMDB key \(optional\)/.test(tx) || !/Without it Saga still works/.test(tx)) throw new Error("Get started: " + tx.slice(0, 300));
   console.log("ok  a new install: Get started says the TMDB key is optional and what works without one");

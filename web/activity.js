@@ -13,16 +13,23 @@
     return /^\d{4}-\d\d-\d\d$/.test(s) ? s : "";
   };
   // events: { d: "YYYY-MM-DD", kind: film|rewatch|episode|game|book|story, t, sub, mins, rating, key, bulk, img, id, app }
-  function build(src) {
-    const out = [];
+  // 0.9.11: written once and used two ways: in one go (build), or a few milliseconds at a time after a sync (buildAsync),
+  // since a big library has tens of thousands of episodes. steps stops at every yield.
+  function build(src) { const it = steps(src); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+  /** @param {any} src @param {() => Promise<any>} rest */
+  async function buildAsync(src, rest, slice = 12) { const it = steps(src); let t = Date.now(), r = it.next(); while (!r.done) { if (Date.now() - t > slice) { await rest(); t = Date.now(); } r = it.next(); } return r.value; }
+  function* steps(src) {
+    const out = []; let n = 0;
     const push = e => { if (e.d) out.push(e); };
     if (src.library) for (const it of src.library.all()) {
+      if (++n % 10 === 0) yield;
       if (it.type === "movie") (it.watches || []).forEach((d, i) => push({ d: day(d), kind: i ? "rewatch" : "film", t: it.title, sub: it.year ? String(it.year) : "", mins: it.runtime || 110, rating: it.rating || 0, key: "lib:" + it.id, id: it.id, app: "watch", img: it.poster }));
       else for (const [k, d] of Object.entries(it.eps || {})) {
         const [s, e] = k.split(":");
         push({ d: day(d), kind: "episode", t: it.title, sub: `S${s} E${e}`, mins: it.runtime || 45, rating: it.rating || 0, key: "lib:" + it.id, id: it.id, app: "watch", img: it.poster, bulk: !!(it.bulk && it.bulk[k]), s: +s, e: +e });
       }
     }
+    yield;
     if (src.games) for (const g of src.games.visible()) (g.plays || []).forEach((d, i) => push({ d: day(d), kind: "game", t: g.title, sub: i ? `finished again (${i + 1}×)` : "finished", hours: g.hours || 0, rating: g.rating || 0, key: "game:" + g.id, id: g.id, app: "games", img: g.cover || (g.steam && src.gameCover ? src.gameCover(g.steam) : "") }));
     if (src.books) for (const b of src.books.books) (src.readsOf ? src.readsOf(b) : []).forEach((r, i) => push({ d: day(r.finished), kind: "book", t: b.title, sub: `${(b.authors || [])[0] || b.author || ""}${i ? ` · read ${i + 1}×` : ""}`, pages: b.pages || 0, rating: b.rating || 0, key: "book:" + b.id, id: b.id, app: "books", img: (b.cover || "").replace(/^http:/, "https:") }));
     // 0.5.8: play sessions and reading progress (pages or chapters read that day)
@@ -39,7 +46,13 @@
       for (const [d, o] of byDay) if (o.pages || o.chapters) push({ d, kind: "reading", t: b.title, sub: o.chapters ? `${o.chapters} chapter${o.chapters === 1 ? "" : "s"} (to ch. ${o.toC})` : `${o.pages} pages (to p. ${o.to})`, pages: o.pages, chapters: o.chapters, key: "book:" + b.id, id: b.id, app: "books", img: (b.cover || "").replace(/^http:/, "https:") });
     }
     if (src.stories) for (const x of src.stories) push({ d: day(x.date), kind: "story", t: x.t, sub: "Doctor Who", key: "dw:" + x.k, id: x.k, app: "dw" });
-    return out.sort((a, b) => b.d.localeCompare(a.d) || (b.e || 0) - (a.e || 0));
+    yield;
+    // by day first (a few thousand days), then inside each day: the order is that of one big sort, in small steps
+    const days = new Map(); for (const e of out) { const l = days.get(e.d); if (l) l.push(e); else days.set(e.d, [e]); }
+    yield;
+    const all = [];
+    for (const d of [...days.keys()].sort().reverse()) { const l = days.get(d); if (l.length > 1) l.sort((a, b) => (b.e || 0) - (a.e || 0)); for (const e of l) all.push(e); if (++n % 100 === 0) yield; }
+    return all;
   }
   // what a year adds up to; episodes ticked in bulk (no real date) are left out and counted apart
   function year(events, y) {
@@ -110,7 +123,7 @@
     }
     return m / days;
   }
-  const API = { build, year, grouped, day, hours, pace };
+  const API = { build, buildAsync, year, grouped, day, hours, pace };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else root.Activity = API;
 })(typeof window !== "undefined" ? window : this);
