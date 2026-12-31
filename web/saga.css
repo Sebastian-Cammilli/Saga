@@ -510,3 +510,54 @@ summary { padding-block: 4px; cursor: pointer; } /* 0.9.1: 24px tap target at le
    them (their place is kept with an estimated size, so the page doesn't jump) */
 main#view .listcard > .item { content-visibility: auto; contain-intrinsic-size: auto 64px; }
 main#view .grid > .tile, main#view .grid > [data-action] { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+
+/* ---- 0.9.11: compact tops, so the covers start higher on the folded screen ---- */
+/* the main numbers: one quiet line instead of a wall of boxes */
+.sstrip { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 14px; align-items: baseline; }
+.sstrip > div { padding: 0; border: 0; background: none; border-radius: 0; display: inline-flex; align-items: baseline; gap: 5px; }
+.sstrip b { display: inline; font: 700 14px/1.4 var(--body); }
+.sstrip span { font-size: 12.5px; }
+.toolbar { margin-bottom: 10px; }
+.toolbar > .btn.primary { height: 46px; border-radius: 23px; }
+.toolbar > .iconbtn { width: 46px; height: 46px; }
+.toolbar > .iconbtn.on { color: var(--action); border-color: var(--action); }
+.toolbar input[type=search] { text-overflow: ellipsis; }
+main#view .toolbar.sub select { height: 40px; min-height: 40px; padding: 0 10px; font-size: 14px; flex: 1 1 auto; min-width: max-content; max-width: none; }
+@media (max-width: 679px) { .toolbar.sub.shut { display: none; } }
+@media (min-width: 680px) { .toolbar > .panelbtn { display: none; } .toolbar.sub { justify-content: flex-end; } body:not(.sideopen) main#view .toolbar.sub select { flex: none; } }
+@media (max-width: 420px) { .toolbar:not(.sub):has(> select) input[type=search] { flex: 1 1 0; } .toolbar:not(.sub):has(> select) select { flex: 0 1 auto; max-width: 36%; } }
+.findmore { margin: 0 0 12px; min-width: 0; }
+.findmore svg { flex: none; }
+/* boxes that had no look of their own (web addresses, a type left out, numbers and dates) */
+input:where(:not([type]), [type=url], [type=email], [type=number], [type=date], [type=time]) { min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--night); color: var(--ink); font: inherit; outline: none; box-sizing: border-box; }
+input:where(:not([type]), [type=url], [type=email]) { width: 100%; }
+/* a sheet takes the keyboard's focus as a whole: no frame around it, only around what's focused in it */
+.sheet:focus, .sheet:focus-visible { outline: none; }
+/* Canon on wide screens: the tabs on a row of their own, the finder and the list the full width */
+main#view > .subnav, main#view > .chips, main#view > .wide { grid-column: 1 / -1; }
+.foldbtn { display: flex; align-items: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; min-height: 44px; cursor: pointer; }
+.foldbtn > svg { width: 18px; height: 18px; color: var(--muted); }
+.canontools[hidden], .canonbody[hidden] { display: none; }
+/* a note right under a box keeps its distance */
+label.field + p, label.field + .small { margin-top: 6px !important; }
+/* Home */
+.homefoot { display: flex; justify-content: center; padding: 4px 0 12px; }
+.homeedit .item { gap: 4px; }
+.homeedit .switch { flex: 1; min-width: 0; }
+/* first run */
+#view > .setup { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.setup h1 { font: 800 clamp(30px, 8vw, 40px)/1.05 var(--display); letter-spacing: -.03em; margin: 6px 0; }
+.setup header p { margin: 0; }
+.setup .card { background: var(--shelf); padding: 16px; margin: 0; }
+.setup .card h2 { font-size: 17px; margin: 0 0 8px; }
+.setup .card > p { margin: 8px 0; }
+.setpair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.setline { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); }
+.setline:first-of-type, .setup h2 + .setline { border-top: 0; }
+.setline b { display: block; font-size: 15px; } .setline small { display: block; font-size: 12.5px; margin-top: 2px; }
+.setline.fixed > svg { width: 22px; height: 22px; color: var(--ok); margin-right: 11px; }
+.setgo { min-height: 52px; font-size: 16px; }
+/* one left edge for every screen: the cards on Upcoming, Canon, Stats and Sync were set 12px further in than the rest */
+@media (max-width: 719px) { main#view > section, main#view > section.card { margin-left: 0; margin-right: 0; } }
+.canontools > .sechead { margin: 0; }
+.canontools:has(> .canonbody[hidden]) { padding-top: 8px; padding-bottom: 8px; }

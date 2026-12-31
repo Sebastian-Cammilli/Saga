@@ -64,43 +64,92 @@
         parts.push(`<div class="nextbox" style="margin-bottom:12px" data-action="go" data-sec="sync"><div class="grow small">${h == null ? "Not synced yet" : `Last sync ${h > 48 ? `${Math.round(h / 24)} days ago` : `${Math.max(1, Math.round(h))} h ago`}`}${fails.length ? ` · ${fails.length} part${fails.length === 1 ? "" : "s"} failed: ${A.esc(fails.slice(0, 3).join(", "))}` : ""}</div><span class="small">Open ›</span></div>`); }
     const empty = !A.lib.all().length && !st.length && !A.games.games.length && !A.books.books.length;
     if (empty) {
+      if (A.P_setup().pending()) return A.P_setup().html();
       return `<section class="hero2"><div class="bg gen" style="--h:32"></div><div class="in"><div class="kicker">Welcome</div><h1>Everything you watch, play and read</h1>
         <p>Search and add films, series, games and books, tick episodes as you go, log every rewatch with its date, and find the gaps in your franchises.</p>
-        <div class="row wrap"><button class="btn primary" data-action="go" data-sec="library">${A.icon("missing")}Search and add</button>
+        <div class="row wrap"><button class="btn primary" data-action="go" data-sec="library">${A.icon("search")}Search and add</button>
         <button class="btn" data-action="go" data-sec="settings" data-scroll="importhub">${A.icon("upload")}Import</button>
         <button class="btn" data-action="go" data-sec="settings" data-scroll="accounts">${A.icon("sync")}Connect Trakt / IMDb</button></div></div></section>${startHtml()}`;
     }
-    const h = A.homeHero();
-    if (h) parts.push(`<section class="hero2"><div class="bg${h.img ? "" : " gen"}" style="${h.img ? `background-image:url('${A.esc(h.img)}')` : `--h:${Kit.hue(h.title)}`}"></div>
-      ${h.img ? `<img class="side" src="${A.esc(A.httpsUrl(h.img))}" alt="" data-fb="rm">` : ""}<div class="in"><div class="kicker">${A.esc(h.kicker)}</div><h1>${A.esc(h.title)}</h1><p>${A.esc(h.text)}</p><div class="row wrap">${h.btns}</div></div></section>`);
-    const cont = A.homeContinue();
-    if (cont.length) parts.push(`<section>${Kit.head("What next")}${Kit.rail(cont)}</section>`);
-    const rec = A.recentAll(16);
-    { const fy = recsHtml(); if (fy) parts.push(fy); }
-    { const ib = A.inboxHtml(); if (ib) parts.push(ib); }
-    { const fr = A.friendsHtml(); if (fr) parts.push(fr); }
-    if (rec.length) parts.push(`<section>${Kit.head("Recently watched, played and read", `<button class="btn quiet small" data-action="recentall">Diary</button>`)}${Kit.rail(rec.map(recentTile))}</section>`);
-    if (A.db.get("home_calendar", "1") === "1") {
-      const soon = comingUp(14);
-      if (soon.length) parts.push(`<section>${Kit.head("Coming up", `<button class="btn quiet small" data-action="go" data-sec="upcoming">Calendar</button>`)}${Kit.rail(soon.map(x => x.html))}</section>`);
-    }
-    { const ls = A.listsSection(); if (ls) parts.push(ls); }
-    const nx = st.length ? A.C.upNext(st, 12) : [];
-    if (A.lib.all().some(x => x.status === "watchlist")) parts.push(`<section><button class="btn" data-action="librandom">${A.icon("sync")}Pick something from my watchlist</button></section>`);
-    { const pk = A.picksToday(); if (pk.length >= 3) parts.push(`<section>${Kit.head("Picks for today", `<button class="btn quiet small" data-action="pickedit">${A.ui.pickEdit ? "Done" : "Not for me…"}</button>`)}${A.ui.pickEdit
-      ? `<div class="listcard">${pk.map(x => `<div class="item"><div class="grow" style="min-width:0"><b class="ell">${A.esc(x.t)}</b><div class="small muted ell">${A.esc(x.why)}</div></div>${[["seen", "Seen it"], ["long", "Too long"], ["mood", "Not now"], ["no", "Not for me"]].map(([r, l]) => `<button class="btn quiet small" data-action="pickhide" data-k="${A.esc(x.k)}" data-v="${r}">${l}</button>`).join("")}</div>`).join("")}</div>`
-      : Kit.rail(pk.map(x => Kit.tile({ title: x.t, img: x.img, kind: x.kind, attrs: x.attrs }, x.t, A.esc(x.why))))}</section>`); }
-    if (nx.length) parts.push(`<section>${Kit.head("Next in your canon", `<button class="btn quiet small" data-action="go" data-sec="missing">Canon</button>`)}${Kit.rail(nx.map(c => Kit.tile({ title: c.title, key: "canon:" + A.canonKey(c), img: A.cImg(c), kind: c.medium === "TV Series" ? "show" : c.medium === "Video Game" ? "game" : "movie", attrs: `data-action="sheet" data-sid="${A.sid(c, "canon")}"` }, c.title, `${c.franchise}${c.year ? " · " + c.year : ""}`)))}</section>`);
-    if (window.SagaExtras) parts.push(window.SagaExtras.homeCards());
-    const mvs = multiverseList().slice(0, 12);
-    if (mvs.length) parts.push(`<section>${Kit.head("Your multiverses")}${Kit.rail(mvs.map(m => `<button class="poster wide" data-action="mvopen" data-mv="${A.esc(m.name)}" style="text-align:left"><span class="gen" style="--h:${Kit.hue(m.name)}"><b>${A.esc(m.name)}</b><small>${m.done} of ${m.total} · ${Math.round(100 * m.done / Math.max(1, m.total))}%</small></span><span class="bar"><i style="width:${Math.round(100 * m.done / Math.max(1, m.total))}%"></i></span></button>`), true)}</section>`);
-    if (!A.activityReady()) { A.warmActivity(); parts.push(`<section class="card" data-action="go" data-sec="year" style="cursor:pointer;min-height:132px"><div class="kicker">${new Date().getFullYear()} so far</div><p class="small muted" style="margin:10px 0 0">Your year in review ›</p></section>`); }
-    else { const y = A.yearCounts(new Date().getFullYear());
-    parts.push(`<section class="card" data-action="go" data-sec="year" style="cursor:pointer"><div class="kicker">${y.year} so far</div>
-      <div class="stat3" style="margin-top:10px"><div><b>${A.fmt(y.films + y.episodes)}</b><span>films and episodes</span></div><div><b>${A.fmt(y.games)}</b><span>games finished</span></div><div><b>${A.fmt(y.books)}</b><span>books read</span></div></div>
-      <p class="small muted" style="margin:10px 0 0">Your year in review ›</p></section>`); }
-    if (A.ui.report && /FAIL|PART/.test(A.ui.report)) parts.push(`<section class="card"><div class="row"><span class="grow small">Some sources didn't sync completely last time.</span><button class="btn small" data-action="go" data-sec="sync">See why</button></div></section>`);
+    const off = homeOff();
+    parts.push(one("notif", () => A.P_setup().notifOffer()));
+    parts.push(one("hero", () => { const h = A.homeHero(); return h ? `<section class="hero2"><div class="bg${h.img ? "" : " gen"}" style="${h.img ? `background-image:url('${A.esc(h.img)}')` : `--h:${Kit.hue(h.title)}`}"></div>
+      ${h.img ? `<img class="side" src="${A.esc(A.httpsUrl(h.img))}" alt="" data-fb="rm">` : ""}<div class="in"><div class="kicker">${A.esc(h.kicker)}</div><h1>${A.esc(h.title)}</h1><p>${A.esc(h.text)}</p><div class="row wrap">${h.btns}</div></div></section>` : ""; }));
+    for (const k of homeOrder()) if (!off.has(k)) parts.push(one(k, SECTIONS[k][1]));
+    parts.push(one("report", () => (A.ui.report && /FAIL|PART/.test(A.ui.report) ? `<section class="card"><div class="row"><span class="grow small">Some sources didn't sync completely last time.</span><button class="btn small" data-action="go" data-sec="sync">See why</button></div></section>` : "")));
+    parts.push(`<div class="homefoot"><button class="btn quiet small" data-action="homeedit">${A.icon("list")}Edit Home</button></div>`);
     return parts.join("");
+  }
+  // 0.9.11: each part of Home by itself. One that fails is left out and noted in the error log; before, one odd saved
+  // date took the whole screen down.
+  function one(k, f) { try { return f() || ""; } catch (e) { A.logError("home", k + ": " + ((e && (e.stack || e.message)) || e)); return ""; } }
+  const card = n => () => (window.SagaExtras && window.SagaExtras.homeCard ? window.SagaExtras.homeCard(n) : "");
+  // the parts of Home, in the order they come unless you changed it (Edit Home at the bottom)
+  const SECTIONS = {
+    next: ["What next", () => { const c = A.homeContinue(); return c.length ? `<section>${Kit.head("What next")}${Kit.rail(c)}</section>` : ""; }],
+    inbox: ["Sent by friends", () => A.inboxHtml()],
+    soon: ["Coming up", () => { const s = comingUp(14); return s.length ? `<section>${Kit.head("Coming up", `<button class="btn quiet small" data-action="go" data-sec="upcoming">Calendar</button>`)}${Kit.rail(s.map(x => x.html))}</section>` : ""; }],
+    tonight: ["Tonight", card("tonight")],
+    radar: ["Release radar", card("radar")],
+    recent: ["Recently watched, played and read", () => { const r = A.recentAll(16); return r.length ? `<section>${Kit.head("Recently watched, played and read", `<button class="btn quiet small" data-action="recentall">Diary</button>`)}${Kit.rail(r.map(recentTile))}</section>` : ""; }],
+    unrated: ["Rate what you finished", card("unrated")],
+    foryou: ["For you", () => recsHtml()],
+    picks: ["Picks for today", picksHtml],
+    canon: ["Next in your canon", () => { const st = A.status(), nx = st.length ? A.C.upNext(st, 12) : [];
+      return nx.length ? `<section>${Kit.head("Next in your canon", `<button class="btn quiet small" data-action="go" data-sec="missing">Canon</button>`)}${Kit.rail(nx.map(c => Kit.tile({ title: c.title, key: "canon:" + A.canonKey(c), img: A.cImg(c), kind: c.medium === "TV Series" ? "show" : c.medium === "Video Game" ? "game" : "movie", attrs: `data-action="sheet" data-sid="${A.sid(c, "canon")}"` }, c.title, `${c.franchise}${c.year ? " · " + c.year : ""}`)))}</section>` : ""; }],
+    stream: ["New on your services", card("stream")],
+    lists: ["Your lists", () => A.listsSection()],
+    friends: ["Friends", () => A.friendsHtml()],
+    stale: ["Still going?", card("stale")],
+    goals: ["Goals", card("goals")],
+    dw: ["Doctor Who", card("dw")],
+    multi: ["Your multiverses", () => { const mvs = multiverseList().slice(0, 12);
+      return mvs.length ? `<section>${Kit.head("Your multiverses")}${Kit.rail(mvs.map(m => `<button class="poster wide" data-action="mvopen" data-mv="${A.esc(m.name)}" style="text-align:left"><span class="gen" style="--h:${Kit.hue(m.name)}"><b>${A.esc(m.name)}</b><small>${m.done} of ${m.total} · ${Math.round(100 * m.done / Math.max(1, m.total))}%</small></span><span class="bar"><i style="width:${Math.round(100 * m.done / Math.max(1, m.total))}%"></i></span></button>`), true)}</section>` : ""; }],
+    random: ["Pick something from my watchlist", () => (A.lib.all().some(x => x.status === "watchlist") ? `<section><button class="btn" data-action="librandom">${A.icon("sync")}Pick something from my watchlist</button></section>` : "")],
+    year: ["Your year", () => {
+      if (!A.activityReady()) { A.warmActivity(); return `<section class="card" data-action="go" data-sec="year" style="cursor:pointer;min-height:132px"><div class="kicker">${new Date().getFullYear()} so far</div><p class="small muted" style="margin:10px 0 0">Your year in review ›</p></section>`; }
+      const y = A.yearCounts(new Date().getFullYear());
+      return `<section class="card" data-action="go" data-sec="year" style="cursor:pointer"><div class="kicker">${y.year} so far</div>
+      <div class="stat3" style="margin-top:10px"><div><b>${A.fmt(y.films + y.episodes)}</b><span>films and episodes</span></div><div><b>${A.fmt(y.games)}</b><span>games finished</span></div><div><b>${A.fmt(y.books)}</b><span>books read</span></div></div>
+      <p class="small muted" style="margin:10px 0 0">Your year in review ›</p></section>`; }],
+  };
+  function picksHtml() {
+    const pk = A.picksToday(); if (pk.length < 3) return "";
+    return `<section>${Kit.head("Picks for today", `<button class="btn quiet small" data-action="pickedit">${A.ui.pickEdit ? "Done" : "Not for me…"}</button>`)}${A.ui.pickEdit
+      ? `<div class="listcard">${pk.map(x => `<div class="item"><div class="grow" style="min-width:0"><b class="ell">${A.esc(x.t)}</b><div class="small muted ell">${A.esc(x.why)}</div></div>${[["seen", "Seen it"], ["long", "Too long"], ["mood", "Not now"], ["no", "Not for me"]].map(([r, l]) => `<button class="btn quiet small" data-action="pickhide" data-k="${A.esc(x.k)}" data-v="${r}">${l}</button>`).join("")}</div>`).join("")}</div>`
+      : Kit.rail(pk.map(x => Kit.tile({ title: x.t, img: x.img, kind: x.kind, attrs: x.attrs }, x.t, A.esc(x.why))))}</section>`;
+  }
+  // which parts are hidden and their order: two settings, so they go to the website and into backups like the others.
+  // A part added by a later version comes in at its own place, also after you've moved things.
+  const homeList = k => String(A.db.get(k, "")).split(",").filter(x => x in SECTIONS);
+  function homeOff() { const s = new Set(homeList("home_off")); if (A.db.get("home_calendar", "1") !== "1") s.add("soon"); else s.delete("soon"); return s; }
+  function homeOrder() {
+    const all = Object.keys(SECTIONS), out = [...new Set(homeList("home_order"))];
+    if (!out.length) return all;
+    all.forEach((k, i) => { if (!out.includes(k)) { const prev = all.slice(0, i).reverse().find(x => out.includes(x)); out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, k); } });
+    return out;
+  }
+  function homeSheet() {
+    const off = homeOff(), ord = homeOrder().filter(k => k !== "dw" || A.secOn("timeline"));
+    A.sheet(`<h3 style="margin:0 0 4px">Edit Home</h3><p class="small muted" style="margin:0 0 10px">Choose what Home shows and in which order. A part with nothing to show stays out by itself.</p>
+      <div class="listcard homeedit">${ord.map((k, i) => `<div class="item"><label class="switch grow"><input type="checkbox" data-action="homeedit" data-k="${k}" ${off.has(k) ? "" : "checked"}><span>${SECTIONS[k][0]}</span></label>
+        <button class="iconbtn" data-action="homemove" data-k="${k}" data-d="-1" ${i ? "" : "disabled"} aria-label="Move up">${A.icon("up")}</button><button class="iconbtn" data-action="homemove" data-k="${k}" data-d="1" ${i < ord.length - 1 ? "" : "disabled"} aria-label="Move down">${A.icon("down")}</button></div>`).join("")}</div>
+      <div class="row wrap" style="margin-top:12px"><button class="btn quiet" data-action="homeedit" data-k="reset">Back to the usual Home</button><span class="grow"></span><button class="btn primary" data-action="close">Done</button></div>`, "homeed", "home");
+  }
+  function homeAct(a, el) {
+    const k = el.dataset.k;
+    if (a === "homeedit" && k === "reset") { A.db.set("home_off", ""); A.db.set("home_order", ""); A.db.set("home_calendar", "1"); }
+    else if (a === "homeedit" && k) {
+      const off = homeOff(); if (off.has(k)) off.delete(k); else off.add(k);
+      if (k === "soon") A.db.set("home_calendar", off.has("soon") ? "0" : "1"); // the switch that was already in Settings
+      off.delete("soon"); A.db.set("home_off", [...off].join(","));
+    } else if (a === "homemove") {
+      const vis = homeOrder().filter(x => x !== "dw" || A.secOn("timeline")), i = vis.indexOf(k), other = vis[i + (+el.dataset.d)];
+      if (other) { const o = homeOrder(), x = o.indexOf(k), y = o.indexOf(other); o.splice(x, 1); o.splice(y, 0, k); A.db.set("home_order", o.join(",")); }
+    }
+    if (k) { A.db.flush(); A.render(); }
+    homeSheet();
+    if (a === "homemove") { const b = document.querySelector(`#overlay [data-action="homemove"][data-k="${k}"][data-d="${el.dataset.d}"]:not(:disabled)`) || document.querySelector(`#overlay [data-action="homemove"][data-k="${k}"]:not(:disabled)`); if (b) /** @type {HTMLElement} */ (b).focus(); }
   }
   function recentTile(x) {
     const kind = x.app === "games" ? "game" : x.app === "books" ? "book" : x.app === "dw" ? "story" : x.type || "movie";
@@ -128,6 +177,6 @@
     if (A.secOn("games")) for (const g of A.games.visible()) { const k = A.C.norm(g.multiverse || g.franchise); if (!k || !m.has(k)) continue; const x = m.get(k); x.total++; if (g.status === "done") x.done++; }
     return [...m.values()].filter(x => x.total >= 3).sort((a, b) => (b.done > 0) - (a.done > 0) || b.total - a.total);
   }
-    return { recsHidden, recsNow, recsRefresh, renderHome };
+    return { recsHidden, recsNow, recsRefresh, renderHome, homeAct, homeOrder };
   };
 })(typeof window !== "undefined" ? window : this);

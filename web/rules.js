@@ -249,6 +249,11 @@
       else html = (A.SECR[sec] || A.renderHome)();
     } catch (e) { A.logError("screen", (e.stack || e.message)); html = `<div class="empty2"><h2>Something went wrong here</h2><p>${A.esc(e.message)}</p><button class="btn" data-action="go" data-sec="home">Back to Home</button></div>`; console.error(e); }
     A.$("#view").innerHTML = html;
+    // the chosen tab or filter stays in sight: drawing the screen again puts these rows back at their start
+    if (window.innerWidth < 1024) document.querySelectorAll("#view > .subnav, #view > .chips").forEach(row => {
+      const on = /** @type {HTMLElement} */ (row.querySelector('[aria-current="page"],[aria-pressed="true"]'));
+      if (on && row.scrollWidth > row.clientWidth) { const r = row.getBoundingClientRect(), o = on.getBoundingClientRect(); if (o.right > r.right - 24) row.scrollLeft += o.right - r.right + Math.min(60, r.width / 4); }
+    });
     A.$("#title").innerHTML = sec === "home" ? `<span class="wordmark">Sa<span>ga</span></span>` : A.esc(A.TITLES[sec] || "");
     const fails = A.failedLabels().length;
     A.$("#syncTop").classList.toggle("warn", !!fails);

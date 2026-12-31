@@ -220,10 +220,11 @@
     return { n: items.length, done, pct: items.length ? Math.round((100 * done) / items.length) : 0, hours: Math.round(mins / 60), eps, rewatches,
       avgMovie: A(r.movie), avgShow: A(r.show), avgEp: A(r.ep), avgAll: A(all), nMovie: r.movie.length, nShow: r.show.length, nEp: r.ep.length };
   }
-  function watchStrip(items) {
+  // part: a list of one status (Watching, Watchlist…), where "0% watched" says nothing
+  function watchStrip(items, part) {
     const s = watchStats(items);
-    return `<div class="sstrip"><div><b>${A.fmt(s.n)}</b><span>titles</span></div><div><b>${s.pct}%</b><span>watched</span></div>${s.hours ? `<div><b>${A.fmt(s.hours)} h</b><span>watched</span></div>` : ""}
-      <div><b>${s.avgAll != null ? "★ " + s.avgAll : "–"}</b><span>average</span></div>${s.avgMovie != null ? `<div><b>★ ${s.avgMovie}</b><span>films</span></div>` : ""}${s.avgShow != null ? `<div><b>★ ${s.avgShow}</b><span>series</span></div>` : ""}
+    return `<div class="sstrip"><div><b>${A.fmt(s.n)}</b><span>${s.n === 1 ? "title" : "titles"}</span></div>${part ? "" : `<div><b>${s.pct}%</b><span>watched</span></div>`}${s.hours ? `<div><b>${A.fmt(s.hours)} h</b><span>seen</span></div>` : ""}
+      ${s.avgAll != null ? `<div><b>★ ${s.avgAll}</b><span>average</span></div>` : ""}${s.avgMovie != null ? `<div><b>★ ${s.avgMovie}</b><span>films</span></div>` : ""}${s.avgShow != null ? `<div><b>★ ${s.avgShow}</b><span>series</span></div>` : ""}
       ${s.avgEp != null ? `<div><b>★ ${s.avgEp}</b><span>episodes (${A.fmt(s.nEp)})</span></div>` : ""}${s.rewatches ? `<div><b>${A.fmt(s.rewatches)}</b><span>rewatches</span></div>` : ""}</div>`;
   }
   function libTile(it) {
@@ -242,8 +243,9 @@
     c.eps = 0; c.rewatches = 0;
     for (const it of all) { c.all++; c[it.status]++; c[it.type]++; c.eps += Object.keys(it.eps).length; if (it.watches.length > 1) c.rewatches += it.watches.length - 1; }
     const ty = A.ui.libType || "all";
-    const head = `<div class="toolbar"><input type="search" data-input="libQ" value="${A.esc(A.ui.libQ || "")}" placeholder="${anime ? "Search anime on MyAnimeList" : "Search any film or series to add"}" autocomplete="off" enterkeyhint="search">
-        <button class="btn primary" data-action="libsearch" ${A.ui.libBusy ? "disabled" : ""} aria-label="Search">${A.icon("missing")}</button></div>`;
+    // 0.9.11: one box. Typing filters what you have; Enter (or the button) looks everywhere for something to add
+    const box = `<input type="search" data-input="libQ" value="${A.esc(A.ui.libQ || "")}" placeholder="${!all.length ? (anime ? "Search anime on MyAnimeList" : "Search any film or series to add") : anime ? "Find or add anime" : "Find or add a film or series"}" autocomplete="off" enterkeyhint="search">`;
+    const head = `<div class="toolbar">${box}<button class="btn primary" data-action="libsearch" ${A.ui.libBusy ? "disabled" : ""} aria-label="Search">${A.icon("search")}</button></div>`;
     if (A.ui.libRes || A.ui.libBusy) {
       const res = (A.ui.libRes || []).filter(r => ty === "all" || r.type === ty);
       return head + `<div class="chips" style="margin-bottom:12px">${[["all", "Films & series"], ["movie", "Films"], ["show", "Series"]].map(([k, l]) => `<button class="chip" data-action="libtype" data-v="${k}" aria-pressed="${ty === k}">${l}</button>`).join("")}</div>
@@ -262,25 +264,32 @@
     }
     const f = A.ui.libF || (c.watching ? "watching" : "all");
     const sorters = { recent: (a, b) => (b.updated || 0) - (a.updated || 0), title: (a, b) => a.title.localeCompare(b.title), rating: (a, b) => (b.rating || 0) - (a.rating || 0) || a.title.localeCompare(b.title), year: (a, b) => (b.year || 0) - (a.year || 0) };
-    const q = A.L.norm(A.ui.libFilterQ || "");
+    const q = A.L.norm(A.ui.libQ || "");
     const okF = it => f === "all" || (f === "watchlist" ? it.status === "watchlist" && !A.isFinished(it) : f === "services" ? it.status === "watchlist" && !A.isFinished(it) && A.streamsFor(it) : it.status === f);
     const tags = A.allTags();
     if (A.ui.libTag && !tags.some(([t]) => t === A.ui.libTag)) A.ui.libTag = "";
     // a chosen tag works as a list of its own: it shows every title with that tag, whatever its status
-    const list = all.filter(it => (A.ui.libTag ? (it.tags || []).includes(A.ui.libTag) : okF(it)) && (ty === "all" || it.type === ty) && (!q || A.L.norm(it.title).includes(q))).sort(sorters[A.ui.libSort || "recent"]);
+    let list = all.filter(it => (A.ui.libTag ? (it.tags || []).includes(A.ui.libTag) : okF(it)) && (ty === "all" || it.type === ty) && (!q || A.L.norm(it.title).includes(q))).sort(sorters[A.ui.libSort || "recent"]);
     const lim = A.ui.libLimit || 150;
     c.watchlist = all.filter(it => it.status === "watchlist" && !A.isFinished(it)).length;
     const chips = [["watching", "Watching"], ["watchlist", "Watchlist"], ["services", "Streaming for me"], ["paused", "Paused"], ["watched", "Watched"], ["dropped", "Dropped"], ["all", "All"]];
-    return head + `<div class="chips" style="margin-bottom:10px">${!anime && window.SagaShelf ? `<button class="chip" data-action="shelfopen">Shelf${SagaShelf.count() ? ` <span class="muted">${A.fmt(SagaShelf.count())}</span>` : ""}</button>` : ""}${chips.map(([k, l]) => `<button class="chip" data-action="libfilter" data-v="${k}" aria-pressed="${f === k}">${l}${c[k] != null ? ` <span class="muted">${A.fmt(c[k])}</span>` : ""}</button>`).join("")}</div>
-      ${tags.length ? `<div class="tagrow" style="margin-bottom:10px">${tags.slice(0, 20).map(([t, n]) => `<button class="tagchip" data-action="libtag" data-v="${A.esc(t)}" aria-pressed="${A.ui.libTag === t}">${A.esc(t)} <span style="opacity:.6">${n}</span></button>`).join("")}</div>` : ""}
-      <div class="toolbar"><input type="search" data-input="libFilterQ" value="${A.esc(A.ui.libFilterQ || "")}" placeholder="Filter your library" autocomplete="off">
-        <select data-libtype="1" aria-label="Type">${[["all", "Films & series"], ["movie", "Films"], ["show", "Series"]].map(([k, l]) => `<option value="${k}" ${ty === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <select data-libsort="1" aria-label="Sort">${[["recent", "Recent"], ["title", "Title"], ["rating", "Rating"], ["year", "Year"]].map(([k, l]) => `<option value="${k}" ${(A.ui.libSort || "recent") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      ${f === "services" ? `<p class="small muted">Watchlist titles on ${A.esc(A.myServices().join(", "))}${A.P_settings().feat("vpn") ? ", or elsewhere with a VPN" : ""}. Where things stream is looked up after each sync (needs a TMDB key).</p>` : ""}
-      ${watchStrip(list)}
-      <div class="row" style="margin:0 0 10px;gap:8px">${A.ui.sel ? `<b class="grow">${A.fmt(A.ui.sel.size)} selected</b><button class="btn quiet small" data-action="libselall">Select all ${A.fmt(Math.min(list.length, lim))}</button><button class="btn quiet small" data-action="libselend">Done</button>` : `<span class="grow"></span><button class="btn quiet small" data-action="libselstart">Select</button>`}</div>
+    // while something is typed, the whole library is looked through, whatever list is open
+    if (q) list = all.filter(it => (ty === "all" || it.type === ty) && A.L.norm(it.title).includes(q)).sort((a, b) => Number(A.L.norm(b.title).startsWith(q)) - Number(A.L.norm(a.title).startsWith(q)) || a.title.localeCompare(b.title));
+    const everywhere = q ? `<button class="btn block findmore" data-action="libsearch">${A.icon("search")}<span class="ell">${anime ? "Look on MyAnimeList" : "Look everywhere"}: “${A.esc(String(A.ui.libQ).trim())}”</span></button>` : "";
+    const extra = ty !== "all" || (A.ui.libSort || "recent") !== "recent";
+    const open = A.ui.libPanel || A.ui.sel;
+    return `<div class="toolbar">${box}<button class="btn primary" data-action="libsearch" aria-label="Search everywhere for something to add">${A.icon("search")}</button>
+        <button class="iconbtn panelbtn${extra ? " on" : ""}" data-action="libpanel" aria-expanded="${!!open}" aria-label="Type, sort and select">${A.icon("sliders")}</button></div>
+      <div class="toolbar sub${open ? "" : " shut"}"><select data-libtype="1" aria-label="Type">${[["all", "Films & series"], ["movie", "Films"], ["show", "Series"]].map(([k, l]) => `<option value="${k}" ${ty === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <select data-libsort="1" aria-label="Sort">${[["recent", "Recent"], ["title", "Title"], ["rating", "Rating"], ["year", "Year"]].map(([k, l]) => `<option value="${k}" ${(A.ui.libSort || "recent") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        ${A.ui.sel ? "" : `<button class="btn quiet small" data-action="libselstart">Select</button>`}</div>
+      ` + (q ? everywhere : `<div class="chips" style="margin-bottom:10px">${!anime && window.SagaShelf ? `<button class="chip" data-action="shelfopen">Shelf${SagaShelf.count() ? ` <span class="muted">${A.fmt(SagaShelf.count())}</span>` : ""}</button>` : ""}${chips.map(([k, l]) => `<button class="chip" data-action="libfilter" data-v="${k}" aria-pressed="${f === k}">${l}${c[k] != null ? ` <span class="muted">${A.fmt(c[k])}</span>` : ""}</button>`).join("")}</div>`) + `
+      ${tags.length && !q ? `<div class="tagrow" style="margin-bottom:10px">${tags.slice(0, 20).map(([t, n]) => `<button class="tagchip" data-action="libtag" data-v="${A.esc(t)}" aria-pressed="${A.ui.libTag === t}">${A.esc(t)} <span style="opacity:.6">${n}</span></button>`).join("")}</div>` : ""}
+      ${f === "services" && !q ? `<p class="small muted">Watchlist titles on ${A.esc(A.myServices().join(", "))}${A.P_settings().feat("vpn") ? ", or elsewhere with a VPN" : ""}. Where things stream is looked up after each sync (needs a TMDB key).</p>` : ""}
+      ${watchStrip(list, q || (f !== "all" && f !== "watched") || !!A.ui.libTag)}
+      ${A.ui.sel ? `<div class="row" style="margin:0 0 10px;gap:8px"><b class="grow">${A.fmt(A.ui.sel.size)} selected</b><button class="btn quiet small" data-action="libselall">Select all ${A.fmt(Math.min(list.length, lim))}</button><button class="btn quiet small" data-action="libselend">Done</button></div>` : ""}
       ${A.ui.sel && A.ui.sel.size ? `<div class="chips" style="position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin-bottom:8px">${[["watched", "Watched"], ["watchlist", "Watchlist"], ["watching", "Watching"], ["paused", "Paused"], ["dropped", "Dropped"]].map(([v, l]) => `<button class="chip" data-action="libbulk" data-v="${v}">${l}</button>`).join("")}<button class="chip" data-action="libbulk" data-v="list">${A.icon("plus")}List</button><button class="chip" data-action="libbulk" data-v="tag">Tag</button><button class="chip" data-action="libbulk" data-v="remove">Remove</button></div>` : ""}
-      ${list.length ? Kit.grid(list.slice(0, lim).map(libTile)) : `<p class="muted">Nothing here yet.</p>`}
+      ${list.length ? Kit.grid(list.slice(0, lim).map(libTile)) : `<p class="muted">${q ? "Not in your library." : "Nothing here yet."}</p>`}
       ${list.length > lim ? `<button class="btn block automore" style="margin-top:16px" data-action="libmore">Show more (${A.fmt(list.length - lim)})</button>` : ""}
       <p class="small muted" style="margin-top:16px">${A.fmt(c.movie)} film${c.movie === 1 ? "" : "s"} · ${A.fmt(c.show)} series · ${A.fmt(c.eps)} episode${c.eps === 1 ? "" : "s"} ticked${c.rewatches ? ` · ${A.fmt(c.rewatches)} rewatch${c.rewatches === 1 ? "" : "es"}` : ""}</p>`;
   }
@@ -744,7 +753,7 @@
     if (g && g.recent) for (const x of g.recent) { const gg = A.games.get(x.id); out.push({ app: "games", date: x.date, title: x.t, sub: x.n > 1 ? `Game · ${x.n}×` : "Game", id: x.id, img: gg && (gg.cover || (gg.steam ? A.GC.COVER(gg.steam) : "")) }); }
     if (bk && bk.recent) for (const x of bk.recent) { const bb = A.books.get(x.id); out.push({ app: "books", date: x.date, title: x.t, sub: `Book${x.a ? ` · ${x.a}` : ""}${x.n > 1 ? ` · read ${x.n}×` : ""}`, id: x.id, img: bb && (bb.cover || "").replace(/^http:/, "https:") }); }
     if (A.secOn("timeline")) for (const x of Kit.mods.timeline.recent(20)) out.push({ app: "dw", date: x.date, title: x.t, sub: "Doctor Who", id: x.k });
-    return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
+    return out.filter(x => x.date).map(x => (typeof x.date === "string" ? x : Object.assign(x, { date: String(x.date.d || x.date) }))).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, limit);
   }
   function recentRow(x) {
     const ic = x.app === "games" ? "pad" : x.app === "books" ? "book" : x.app === "watch" ? "eye" : "check";

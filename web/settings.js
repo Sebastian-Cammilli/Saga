@@ -57,7 +57,7 @@
         ${A.db.get("steam_sync_at") ? `<p class="small muted" style="margin:0">Last read ${A.esc(new Date(+A.db.get("steam_sync_at")).toLocaleString(A.lang() === "it" ? "it-IT" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</p>` : ""}
       </section>
       ${A.listsHtml()}
-      <section class="stack">
+      <section class="stack" id="website">
         <h2>Saga website</h2>
         ${window.__sagaWeb ? `<p class="small" style="margin:0">You're on the website${window.__sagaWeb.user ? ` as <b>${A.esc(window.__sagaWeb.user)}</b>` : ""}. <a href="api/auth/logout">Sign out</a></p>` : ""}
         <p class="small muted" style="margin:0">Your Saga website (site/ folder, on your Pi): the phone and the website keep the same library, games, books, Doctor Who and sync data. Changes on both sides are merged, entry by entry.</p>
@@ -99,8 +99,9 @@
       </section>
       <section class="stack">
         <h2>Gemini (free)</h2>
-        ${field("gemini_key", "Gemini API key", { secret: true, hint: "Free from aistudio.google.com (Get API key). Saga only uses free models and paces itself to the free limits; if today's quota runs out it stops and continues tomorrow." })}
-        ${A.db.get("gemini_key") && A.C.geminiKeyRejected && A.C.geminiKeyRejected(A.db.get("gemini_key")) ? `<p class="small" style="color:var(--bad,#c0392b)">Google turned this key down. Saga no longer tries it on its own: AI steps use copy and paste until you paste a new key or Test Gemini key works.</p>` : ""}
+        ${field("gemini_key", "Gemini API key", { secret: true, hint: "Free from aistudio.google.com (Get API key). It's checked as soon as you paste it. Saga only uses free models and paces itself to the free limits; if today's quota runs out it stops and continues tomorrow." })}
+        ${A.db.get("gemini_key") && A.C.geminiKeyRejected(A.db.get("gemini_key")) ? `<p class="small" style="color:var(--danger)">Google turned this key down. AI steps use copy and paste for now; Saga tries the key again by itself later, or at once with Test Gemini key.</p>` : ""}
+        ${A.C.geminiKeyLooks(A.db.get("gemini_key")) ? `<p class="small" style="color:var(--danger)">${A.esc(A.C.geminiKeyLooks(A.db.get("gemini_key")))}</p>` : ""}
         ${field("gemini_model", "Gemini model", { placeholder: "auto", hint: `Leave as auto to use the best free model your key can access${A.db.get("gemini_model_used") ? ` (last used: ${A.esc(A.db.get("gemini_model_used"))})` : ""}.` })}
         <label class="switch"><input type="checkbox" data-setting="gemini_search" ${A.db.get("gemini_search", "0") === "1" ? "checked" : ""}><span>Let Gemini search Google for new announcements (needs a billed project, e.g. your AI Pro credits)</span></label>
         <div class="row wrap"><button class="btn" data-action="testgemini" ${A.ui.job ? "disabled" : ""}>Test Gemini key</button>
@@ -110,7 +111,7 @@
       </section>
       <section class="stack">
         <h2>Region, streaming and TMDB</h2>
-        ${field("region", "Country for release dates and streaming", { placeholder: "IT", hint: "Two-letter code, e.g. IT, GB, US." })}
+        <label class="field"><span>Country for release dates and streaming</span>${A.P_setup().countrySelect('data-setting="region"')}</label>
         ${field("my_services", "Your streaming services", { placeholder: "Disney+, Netflix, Prime Video", hint: "Listed first in Worldwide with a VPN, and used for the VPN badge when a title doesn't stream in your country." })}
         <label class="switch"><input type="checkbox" data-setting="jw_quality" ${A.db.get("jw_quality", "1") === "1" ? "checked" : ""}><span>Picture quality (4K, HD) from JustWatch. JustWatch has no public API, so this uses its app's own address and can stop working at any time.</span></label>
         ${field("vpn_countries", "VPN countries with picture quality", { placeholder: A.C.VPN_DEFAULT, hint: "Every country's services are shown; these also get 4K/HD info from JustWatch (up to 14)." })}
@@ -257,7 +258,7 @@
     ["data", "Data and about", "settings", "Find a missing title, error log, clear data, version", ["Why isn’t a title showing?", "Error log", "Speed on this phone", "Keys in backup files", "About", "Data"]],
   ];
   // which group a link (data-scroll) belongs to, for the old "Settings › …" buttons around the app
-  const SET_ANCHOR = { accounts: "accounts", importhub: "imports", features: "general", backup: "backup", files: "imports" };
+  const SET_ANCHOR = { accounts: "accounts", importhub: "imports", website: "accounts", features: "general", backup: "backup", files: "imports" };
   const stripTags = h => h.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
   function settingsSections() {
     const out = {};

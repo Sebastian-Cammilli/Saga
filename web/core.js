@@ -1479,7 +1479,7 @@
       }
       if (!Array.isArray(data)) throw new Error(`Trakt: ${label} came back empty`);
       total += await storeTraktAsync(db, data, kind, "");
-      if (label === "Watched shows" && Array.isArray(data)) db.set("trakt_progress", JSON.stringify(watchProgress(data)));
+      if (label === "Watched shows" && Array.isArray(data)) { await breathe(0); const wp = await watchProgressAsync(data); await breathe(0); db.set("trakt_progress", JSON.stringify(wp)); await breathe(0); }
     }
     progress(steps.length / n, "Trakt: your lists");
     if (same("lists") && db.get("trakt_lists")) skipped.push("lists");
@@ -1503,6 +1503,12 @@
   }
 
   // Episodes you've watched per show (from Trakt's watched/shows), keyed by TMDB show id.
+  // 0.9.11: with a big account this is tens of thousands of episodes: worked out a few milliseconds at a time in a sync
+  async function watchProgressAsync(data) {
+    const out = {}; let t = Date.now();
+    for (let i = 0; i < data.length; i += 5) { Object.assign(out, watchProgress(data.slice(i, i + 5))); if (Date.now() - t > 10) { await breathe(0); t = Date.now(); } }
+    return out;
+  }
   function watchProgress(data) {
     const out = {};
     for (const w of data) {
@@ -2987,7 +2993,7 @@ TITLES:
     const noFree = /limit:\s*0\b/.test(e.message);
     let hint = "";
     if (reason === "ACCESS_TOKEN_TYPE_UNSUPPORTED" || /ACCESS_TOKEN_TYPE_UNSUPPORTED/.test(r.body)) {
-      hint = " Google is rejecting this AQ. key for the Gemini API (a known Google issue with the new key type). Try creating a new key in AI Studio in a new project, or an API key in Google Cloud Console (APIs & Services > Credentials) with the Generative Language API enabled.";
+      hint = " Google doesn't accept this AQ. key. Usual reasons: part of it is missing (copy it again with the copy button in AI Studio), it was made a few minutes ago and isn't active yet, or it's limited to another service. If a fresh copy still fails, make a new key in AI Studio in a new project.";
     } else if (r.status === 400 && /API key not valid/i.test(e.message)) hint = " Check the Gemini key in Settings.";
     else if (r.status === 403 && /SERVICE_DISABLED|has not been used|disabled/i.test(r.body)) hint = " Enable the Generative Language API for this key's Google Cloud project.";
     return Object.assign(new Error(`Gemini error ${r.status}${e.status ? " " + e.status : ""}: ${e.message}${hint}`),
@@ -3058,8 +3064,30 @@ TITLES:
   const keyPrint = k => { let h = 5381; const s = String(k || ""); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return s.length + ":" + h.toString(36); };
   const badStore = () => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; } };
   let badMem = "";
-  function geminiKeyRejected(key) { if (!key) return false; let v = badMem; try { const ls = badStore(); if (ls) v = ls.getItem(BADK) || ""; } catch (e) { /* memory only */ } return v === keyPrint(key); }
-  function markGeminiKey(key, bad) { badMem = bad ? keyPrint(key) : ""; try { const ls = badStore(); if (ls) { if (bad) ls.setItem(BADK, badMem); else ls.removeItem(BADK); } } catch (e) { /* memory only */ } }
+  // 0.9.11: turned down isn't for ever. A new key can take minutes to work and Google has turned good ones down for a
+  // while, so it's tried again after 1 hour, then 6, then once a day. A mark from 0.9.8–0.9.10 (no time in it) is tried
+  // again right away. Saved as print@time@how many times.
+  const BAD_WAIT = [3600e3, 6 * 3600e3, 24 * 3600e3];
+  const badRead = () => { let v = badMem; try { const ls = badStore(); if (ls) v = ls.getItem(BADK) || ""; } catch (e) { /* memory only */ } const [p, at, n] = v.split("@"); return { p, at: +at || 0, n: +n || 0 }; };
+  function geminiKeyRejected(key, now = Date.now()) { if (!key) return false; const b = badRead(); return b.p === keyPrint(cleanGeminiKey(key)) && now - b.at < BAD_WAIT[Math.min(Math.max(b.n, 1), BAD_WAIT.length) - 1]; }
+  // a key as it was pasted, without what often comes along: spaces and line breaks inside it, invisible characters,
+  // quotes, a label (GEMINI_API_KEY=…, x-goog-api-key: …) or an address with ?key=
+  function cleanGeminiKey(raw) {
+    const s = String(raw || "").replace(/[\s\u00a0\u200b-\u200f\u2028-\u202e\u2060\ufeff]+/g, "").replace(/["'`“”‘’«»]/g, "");
+    const m = /(?:^|[=:])((?:AIza|AQ\.)[A-Za-z0-9_.\-]+)/.exec(s);
+    return m ? m[1] : s;
+  }
+  // what's wrong with a key that can't be a Gemini key, in words; "" when it looks right
+  function geminiKeyLooks(key) {
+    const k = String(key || ""); if (!k) return "";
+    if (/^sk-ant-/.test(k)) return "This is a Claude key: it goes in the Claude box below.";
+    if (/^(sk-|gsk_|xai-)/.test(k)) return "This is another service's key: it goes under Other AI services.";
+    if (/googleusercontent\.com$/.test(k) || /^GOCSPX-/.test(k) || /^ya29\./.test(k)) return "This is a Google sign-in credential, not a Gemini API key. Make one at aistudio.google.com › Get API key.";
+    if (/^AIza/.test(k) && k.length !== 39) return `A key starting with AIza has 39 characters, this one has ${k.length}: copy it again.`;
+    if (/^AQ\./.test(k) && (k.length < 25 || /\.\.\./.test(k))) return "Part of this key is missing: use the copy button in AI Studio, the list there shows it shortened.";
+    return "";
+  }
+  function markGeminiKey(key, bad) { const was = badRead(), pr = keyPrint(cleanGeminiKey(key)); badMem = bad ? `${pr}@${Date.now()}@${was.p === pr ? was.n + 1 : 1}` : ""; try { const ls = badStore(); if (ls) { if (bad) ls.setItem(BADK, badMem); else ls.removeItem(BADK); } } catch (e) { /* memory only */ } }
   const keyTurnedDown = err => !!err && (err.status === 401 || err.reason === "ACCESS_TOKEN_TYPE_UNSUPPORTED" || /API key not valid|API_KEY_INVALID/i.test(String(err.apiMessage || err.message || "")));
   async function geminiCall(http, key, model, prompt, opts = {}) {
     try { return await geminiCallInner(http, key, model, prompt, opts); }
@@ -3169,7 +3197,7 @@ TITLES:
   }
 
   async function multiverseScan(db, http, key, model, progress, batchSize = 40, maxBatches = 25, opts = {}) {
-    key = String(key || "").trim();
+    key = cleanGeminiKey(key);
     if (!key) throw new Error("Enter a Gemini API key in Settings first.");
     const gs = { tried: new Set(), search: !!opts.search, onSwitch: m => {
       db.set("gemini_model_used", m);
@@ -3191,8 +3219,9 @@ TITLES:
 
   // Quick check of a Gemini key: lists models, then asks the best free model for a one-word reply.
   async function testGemini(http, key, wanted) {
-    key = String(key || "").trim();
+    key = cleanGeminiKey(key);
     if (!key) throw new Error("Enter a Gemini API key first.");
+    if (geminiKeyLooks(key) && !/^(AIza|AQ\.)/.test(key)) throw new Error(geminiKeyLooks(key)); // surely not a Gemini key: not sent
     const candidates = await geminiCandidates(http, key, wanted);
     const st = { model: candidates[0], candidates, tried: new Set(), onSwitch: () => {} };
     const text = await geminiCallWithFallback(http, key, st, 'Reply with the JSON array ["ok"] and nothing else.');
@@ -3397,7 +3426,7 @@ ${groups.map(g => `## ${g.name}\n` + [...g.lines.values()].slice(0, 400).join("\
 
   // The Gemini API as a provider for the multiverse steps (same model handling as the scan).
   function geminiProvider(db, http, key, model, opts = {}) {
-    key = String(key || "").trim();
+    key = cleanGeminiKey(key);
     if (!key) throw new Error("Enter a Gemini API key in Settings first.");
     const gs = { tried: new Set(), search: !!opts.search, onSwitch: m => { db.set("gemini_model_used", m); if (db.get("gemini_model", "auto") !== "auto") db.set("gemini_model", "auto"); } };
     return {
@@ -3985,12 +4014,12 @@ ${blocks.join("\n\n")}`;
     return { id: hashId("goals" + day), title: behind.length ? `Goals: ${behind.length} behind` : "Goals: on track", text: l.map(x => `${x.name}: ${x.done}/${x.total}, ${x.pace.replace(/ · .*/, "")}`).join(" · "), tab: "home" };
   }
   const Core = {
-    geminiKeyRejected, markGeminiKey, keyTurnedDown,
+    geminiKeyRejected, cleanGeminiKey, geminiKeyLooks, markGeminiKey, keyTurnedDown,
     goalNote, MEDIA, PROFILES, SECRET_RX, norm, parseYear, mediumFromImdb, mediumFromText, ratio, TitleIndex, Store,
     parseCsv, parseImdbText, importImdbCsv, importFranchiseFile, traktEntries, routeTraktFile, storeTrakt, importTraktZip,
     breathe, jsonParts, BUSY: CONFIG_BUSY, consumed, Exclusion, canonStatus, canonStatusAsync, franchiseProgress, isUnreleased, gameCanon, keepImdbEps, canonFrom, upNext, missingCanon, discrepancies, computeStats,
     recommend, sourceHealth, personWorks, DEVICE_RX, imdbWhy, IMDB_CAUSES, T_FIELDS, resetGql: () => { gqlBlocked = false; }, tmdbPosters, VMap, apiTitles, pageOrApi, gqlInfo, imdbReset: () => { gqlBlocked = false; }, imdbGql, gqlList, gqlRatings, imdbUr, authorizeUrl, exchangeCode, Trakt, traktSync, imdbList, imdbRatings, imdbWatchlist, imdbUserId, listIdFrom, walkTitles, browseTitles, pageExtract, pageProbe, probeFor, TMDB, collectionScan, season0Scan,
-    CONFIG, AI_PRESETS, compatProvider, compatScan, localModels, serverBase, traktOne, traktEpRatings, parseLines, parseMvGroup, relevantNames, promptLine, netHint, robust, pool, details, titleInfo, justWatch, pickDates, dateSummary, bestOffer, cachedInfo, enrichInfo, platformRatings, ratingDiffs, withTimeout, watchProgress, continueWatching, testGemini, gemError, fillPosters, posterKey, aiState, resetAi, canonScan, claudeScan, claudeCall, claudeModels, rankClaudeModel, CLAUDE_DEFAULT, upcomingEpisodes, canonKeys, parseJsonArray, multiverseScan, collectionRows, refreshCollections, tvNext, upcomingEvents, computeAlerts, backgroundRun, fmtWhen, hashId, geminiState, resetGemini, mvGroup, mvExpand, multiverses, mvMap, mvAlias, mvPending, mvDone, geminiProvider, vpnOptions, bestVpn, worldFrom, worldCountries, jwQuery, flag: FLAGS, VPN_DEFAULT, manualScan, franchiseBatches, verifyPrompt, parseVerify, newsBatches, newsPrompt, parseCanonRows, franchiseName, releaseList, releaseKey, parseDate, seeds, rankGeminiModel, resolveGeminiModel, syncAll, sleep,
+    CONFIG, AI_PRESETS, compatProvider, compatScan, localModels, serverBase, traktOne, traktEpRatings, parseLines, parseMvGroup, relevantNames, promptLine, netHint, robust, pool, details, titleInfo, justWatch, pickDates, dateSummary, bestOffer, cachedInfo, enrichInfo, platformRatings, ratingDiffs, withTimeout, watchProgress, watchProgressAsync, continueWatching, testGemini, gemError, fillPosters, posterKey, aiState, resetAi, canonScan, claudeScan, claudeCall, claudeModels, rankClaudeModel, CLAUDE_DEFAULT, upcomingEpisodes, canonKeys, parseJsonArray, multiverseScan, collectionRows, refreshCollections, tvNext, upcomingEvents, computeAlerts, backgroundRun, fmtWhen, hashId, geminiState, resetGemini, mvGroup, mvExpand, multiverses, mvMap, mvAlias, mvPending, mvDone, geminiProvider, vpnOptions, bestVpn, worldFrom, worldCountries, jwQuery, flag: FLAGS, VPN_DEFAULT, manualScan, franchiseBatches, verifyPrompt, parseVerify, newsBatches, newsPrompt, parseCanonRows, franchiseName, releaseList, releaseKey, parseDate, seeds, rankGeminiModel, resolveGeminiModel, syncAll, sleep,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
   else root.Core = Core;

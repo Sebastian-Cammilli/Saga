@@ -843,7 +843,7 @@ D.update({
   "The camera isn't available. Type the number under the barcode instead.": "La fotocamera non è disponibile. Scrivi invece il numero sotto il codice a barre.",
   "The barcode service doesn't know it: type the title": "Il servizio dei codici a barre non lo conosce: scrivi il titolo",
   "Your watchlist on your services": "La tua watchlist sui tuoi servizi",
-  "Time spent": "Tempo speso", "Where your time goes": "Dove va il tuo tempo", "The last 24 months": "Gli ultimi 24 mesi", "Watching": "Guardare", "Playing": "Giocare", "Reading": "Leggere",
+  "Time spent": "Tempo speso", "Where your time goes": "Dove va il tuo tempo", "The last 24 months": "Gli ultimi 24 mesi", "Watching": "In visione", "Playing": "In gioco", "Reading": "In lettura",
   "Universes you spent most time in": "Gli universi in cui hai passato più tempo", "What's waiting, at your pace": "Cosa ti aspetta, al tuo ritmo",
   "Pace: the last 90 days. Playing counts logged sessions (a game finished without sessions counts its time to beat). Reading is estimated at 1.5 minutes a page.": "Ritmo: gli ultimi 90 giorni. Giocare conta le sessioni registrate (un gioco finito senza sessioni conta il suo tempo per finirlo). Leggere è stimato a 1,5 minuti a pagina.",
   "no pace yet": "ancora nessun ritmo", "nothing waiting": "niente in attesa",
@@ -954,3 +954,35 @@ D.update({
 P += [(r"Saga wasn't updated: it isn't signed\. Nothing was changed\.", "Saga non è stata aggiornata: l'aggiornamento non è firmato. Non è cambiato nulla."),
   (r"Saga wasn't updated: the signature isn't from Saga's key\. Nothing was changed\.", "Saga non è stata aggiornata: la firma non è della chiave di Saga. Non è cambiato nulla."),
   (r"Saga wasn't updated: (.+)\. Nothing was changed\.", "Saga non è stata aggiornata: $1. Non è cambiato nulla.")]
+D.update({
+  "Set up Saga": "Imposta Saga", "One minute. Everything here can be changed later in Settings.": "Un minuto. Tutto si può cambiare dopo, in Impostazioni.",
+  "Language and country": "Lingua e paese", "Country": "Paese", "The country is for release dates and where to watch.": "Il paese serve per le date di uscita e per dove guardare.",
+  "What do you want to keep track of?": "Che cosa vuoi seguire?", "Films and series": "Film e serie", "Always on, anime too": "Sempre attivi, anche gli anime",
+  "Backlog, playthroughs, prices": "Da giocare, partite, prezzi", "Books and manga, with the page you're at": "Libri e manga, con la pagina a cui sei",
+  "Your listening, from Last.fm or Spotify": "I tuoi ascolti, da Last.fm o Spotify", "Every story, in every medium": "Ogni storia, in ogni formato",
+  "Tell me when something new is out": "Avvisami quando esce qualcosa di nuovo", "New films and seasons of what you follow, checked twice a day. Off unless you turn it on.": "Nuovi film e stagioni di quello che segui, controllati due volte al giorno. Spento finché non lo accendi.",
+  "Do you already have a list somewhere?": "Hai già una lista da qualche parte?", "Optional: you can also start empty and add titles as you go.": "Facoltativo: puoi anche iniziare da zero e aggiungere i titoli man mano.",
+  "Import a file": "Importa un file", "Letterboxd, Goodreads, Steam, MyAnimeList and more, or a Saga backup": "Letterboxd, Goodreads, Steam, MyAnimeList e altri, o un backup di Saga",
+  "Connect Trakt or IMDb": "Collega Trakt o IMDb", "Your ratings, watchlist and history": "I tuoi voti, la watchlist e la cronologia",
+  "Connect my Saga website": "Collega il mio sito Saga", "What's already on your website comes to this phone": "Quello che è già sul tuo sito arriva su questo telefono", "Start using Saga": "Inizia a usare Saga",
+  "Tell you when something new is out?": "Vuoi sapere quando esce qualcosa di nuovo?", "New films and seasons of what you follow, as a notification.": "Nuovi film e stagioni di quello che segui, con una notifica.", "Turn on": "Attiva", "No thanks": "No, grazie",
+  "Edit Home": "Modifica Home", "Choose what Home shows and in which order. A part with nothing to show stays out by itself.": "Scegli che cosa mostra la Home e in che ordine. Una parte senza nulla da mostrare resta fuori da sola.",
+  "Move up": "Sposta su", "Move down": "Sposta giù", "Back to the usual Home": "Torna alla Home normale", "Sent by friends": "Inviati dagli amici", "New on your services": "Novità sui tuoi servizi", "Goals": "Obiettivi", "Friends": "Amici", "Release radar": "Radar delle uscite",
+  "seen": "visti", "titles": "titoli", "title": "titolo", "played": "giocate", "Find or add a film or series": "Trova o aggiungi un film o una serie", "Find or add anime": "Trova o aggiungi anime",
+  "Search everywhere for something to add": "Cerca ovunque qualcosa da aggiungere", "Type, sort and select": "Tipo, ordine e selezione", "Not in your library.": "Non è nella tua libreria.",
+  "Find a game": "Trova un gioco", "Title, author, series, genre": "Titolo, autore, serie, genere", "Country for release dates and streaming": "Paese per date di uscita e streaming",
+  "Google turned this key down. AI steps use copy and paste for now; Saga tries the key again by itself later, or at once with Test Gemini key.": "Google ha rifiutato questa chiave. Per ora i passaggi con l'IA usano il copia e incolla; Saga la riproverà da sola più tardi, o subito con Prova la chiave Gemini.",
+  "This is a Claude key: it goes in the Claude box below.": "Questa è una chiave di Claude: va nella casella Claude qui sotto.",
+  "This is another service's key: it goes under Other AI services.": "Questa è la chiave di un altro servizio: va in Altri servizi IA.",
+  "This is a Google sign-in credential, not a Gemini API key. Make one at aistudio.google.com › Get API key.": "Questa è una credenziale di accesso Google, non una chiave API di Gemini. Creane una su aistudio.google.com › Get API key.",
+  "Part of this key is missing: use the copy button in AI Studio, the list there shows it shortened.": "Manca una parte di questa chiave: usa il pulsante di copia in AI Studio, l'elenco lì la mostra accorciata.",
+  "Free from aistudio.google.com (Get API key). It's checked as soon as you paste it. Saga only uses free models and paces itself to the free limits; if today's quota runs out it stops and continues tomorrow.": "Gratis su aistudio.google.com (Get API key). Viene controllata appena la incolli. Saga usa solo modelli gratuiti e rispetta i limiti gratuiti; se la quota di oggi finisce si ferma e continua domani.",
+})
+P += [
+  (r"Look everywhere: “(.+)”", "Cerca ovunque: “$1”"), (r"Look on MyAnimeList: “(.+)”", "Cerca su MyAnimeList: “$1”"), (r"Look on Steam and IMDb: “(.+)”", "Cerca su Steam e IMDb: “$1”"),
+  (r"A key starting with AIza has 39 characters, this one has (\d+): copy it again\.", "Una chiave che inizia con AIza ha 39 caratteri, questa ne ha $1: copiala di nuovo."),
+]
+D.update({
+  "Oldest": "Più vecchi", "Newest": "Più nuovi", "Paused": "In pausa", "read": "letti", "reading": "in lettura", "owned, unplayed": "posseduti, mai giocati",
+})
+P += [(r"(\d{4}(?:-(?:\d{4})?)?) · Series", "$1 · Serie"), (r"(\d{4}) · Film", "$1 · Film"), (r"(S\d+ E\d+ · .+) · (\d+) aired to watch", "$1 · $2 da vedere")]

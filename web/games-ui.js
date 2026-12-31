@@ -110,13 +110,14 @@
     const f = [["all", "All", c.all], ["playing", "Playing", c.playing], ["paused", "Paused", c.paused], ["next", "Next", c.next], ["backlog", "Backlog", c.backlog], ["done", "Finished", c.done],
       ["wishlist", "Wishlist", c.wishlist], ["upcoming", "Upcoming", c.upcoming], ["owned", "Owned, to play", null], ["sale", "On sale", null], ["lowest", "At its lowest", null], ["subs", "In a subscription", null], ["remakes", "Has a remake", null], ["dropped", "Dropped", c.dropped]];
     const list = ui.view === "grid" ? listFor() : [];
-    return `${timerBar()}${playing.length && ui.f === "all" && !ui.q ? `<section>${K.head("Playing and up next", "", playing.length)}${K.rail(playing.map(g => tileOf(g, L.whyNext(g))))}</section>` : ""}
-      <div class="subnav">${[["grid", "Library"], ["mv", "Franchises"], ["canon", "Missing"], ["stats", "Stats"]].map(([k, l]) => `<button data-action="gview" data-v="${k}" ${ui.view === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>
-      <div class="toolbar"><input type="search" data-gq="1" data-input="gq" value="${esc(ui.q)}" placeholder="Filter your games" autocomplete="off">
-        ${ui.view === "grid" ? `<select data-gsort="1" aria-label="Sort">${[["release", "Release (oldest)"], ["newest", "Release (newest)"], ["remake", "Remake release"], ["recent", "Recently played"], ["played", "Most played"], ["title", "Title"], ["rating", "Rating"], ["deal", "Best deal"], ["short", "Shortest"], ["price", "Price"]].map(([k, l]) => `<option value="${k}" ${ui.sort === k ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}
+    return `${timerBar()}<div class="subnav">${[["grid", "Library"], ["mv", "Franchises"], ["canon", "Missing"], ["stats", "Stats"]].map(([k, l]) => `<button data-action="gview" data-v="${k}" ${ui.view === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>
+      ${playing.length && ui.view === "grid" && ui.f === "all" && !ui.q ? `<section>${K.head("Playing and up next", "", playing.length)}${K.rail(playing.map(g => tileOf(g, L.whyNext(g))))}</section>` : ""}
+      <div class="toolbar"><input type="search" data-gq="1" data-input="gq" value="${esc(ui.q)}" placeholder="Find a game" autocomplete="off">
+        ${ui.view === "grid" ? `<select data-gsort="1" aria-label="Sort">${[["release", "Oldest"], ["newest", "Newest"], ["remake", "Remake release"], ["recent", "Recently played"], ["played", "Most played"], ["title", "Title"], ["rating", "Rating"], ["deal", "Best deal"], ["short", "Shortest"], ["price", "Price"]].map(([k, l]) => `<option value="${k}" ${ui.sort === k ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}
         <button class="iconbtn" data-action="gadd" aria-label="Add a game">${K.icon("plus")}</button></div>
       ${ui.view !== "stats" ? strip() : ""}
       ${ui.view === "check" ? renderCheck() : ui.view === "canon" ? renderCanon() : ui.view === "stats" ? renderStats() : ui.view === "grid" ? `<div class="chips" style="margin-bottom:14px">${f.map(([k, l, n]) => `<button class="chip" data-action="gfilter" data-v="${k}" aria-pressed="${ui.f === k}">${l}${n != null ? ` <span class="muted">${n}</span>` : ""}</button>`).join("")}</div>
+        ${ui.q ? `<button class="btn block findmore" data-action="gfindq">${K.icon("search")}<span class="ell">Look on Steam and IMDb: “${esc(ui.q.trim())}”</span></button>` : ""}
         ${list.length ? K.grid(list.slice(0, ui.lim).map(g => tileOf(g))) : `<p class="muted">Nothing here.</p>`}
         ${list.length > ui.lim ? `<button class="btn block automore" style="margin-top:16px" data-action="gmore">Show more (${list.length - ui.lim})</button>` : ""}
         <p class="small muted" style="margin-top:16px">${c.all} games · ${c.done} finished · ${c.plays} playthroughs</p>` : renderMv()}`;
@@ -125,7 +126,7 @@
   function strip() {
     const s = G.stats(lib());
     return `<div class="sstrip"><div><b>${s.total}</b><span>games</span></div><div><b>${s.done}</b><span>finished</span></div><div><b>${s.backlogDone}%</b><span>backlog cleared</span></div>
-      ${(() => { const h = Math.round(lib().visible().reduce((t, g) => t + G.timePlayed(g).mins, 0) / 60); return h ? `<div><b>${fmt(h)} h</b><span>played (Steam, HLTB, sessions)</span></div>` : ""; })()}<div><b>${s.avg != null ? "★ " + s.avg : "–"}</b><span>average</span></div><div><b>${s.ownedUnplayed}</b><span>owned, unplayed</span></div></div>`;
+      ${(() => { const h = Math.round(lib().visible().reduce((t, g) => t + G.timePlayed(g).mins, 0) / 60); return h ? `<div><b>${fmt(h)} h</b><span>played</span></div>` : ""; })()}<div><b>${s.avg != null ? "★ " + s.avg : "–"}</b><span>average</span></div><div><b>${s.ownedUnplayed}</b><span>owned, unplayed</span></div></div>`;
   }
   // 0.6.9: the backlog in hours, at the pace you finish games, and short owned games to finish next
   const fmt = n => Number(n || 0).toLocaleString(Saga.lang && Saga.lang() === "it" ? "it-IT" : "en-GB");
@@ -218,7 +219,7 @@
   function renderSearch() {
     const lim = ui.res || [];
     return `<div class="toolbar"><input type="search" data-gsq="1" data-input="gsq" value="${esc(ui.sq || "")}" placeholder="Search games (Steam + IMDb)" autocomplete="off" enterkeyhint="search">
-      <button class="btn primary" data-action="gsearch">${K.icon("missing")}</button></div>
+      <button class="btn primary" data-action="gsearch">${K.icon("search")}</button></div>
       <div class="sechead"><h2>${ui.busy ? "Searching…" : `${lim.length} found`}</h2><button class="btn quiet small" data-action="gsearchclose">Back</button></div>
       ${ui.busy ? "" : K.grid(lim.map((r, i) => { const have = lib().find(r); return `<div class="tile">${K.poster({ title: r.title, img: r.steam ? G.COVER(r.steam) : r.cover, kind: "game", badge: have ? "In your games" : r.src === "imdb" ? "IMDb" : "", attrs: `data-action="gpeek" data-i="${i}"` })}<div class="cap">${esc(r.title)}</div><div class="cap2">${r.price ? esc(eur(r.price.eur)) : ""}</div></div>`; }))}
       <button class="btn block" style="margin-top:16px" data-action="gmanual">${K.icon("plus")}Not found? Add it by hand</button>`;
@@ -249,7 +250,7 @@
       <div class="sstrip"><div><b>${gs.length}</b><span>your games</span></div><div><b>${done}</b><span>finished</span></div><div><b>${avg === null ? "–" : avg}</b><span>your average</span></div><div><b>${mins ? Math.round(mins / 60) : "–"}</b><span>hours</span></div></div>
       <div class="listcard">${gs.map(x => `<div class="item" data-action="gopen" data-id="${esc(x.id)}"><b class="grow ell">${esc(x.title)}</b><span class="small muted">${esc([G.yearOf(x), G.LABEL[x.status], x.rating ? "★ " + x.rating : ""].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>
       <p class="small muted">Only games where the studio is known are counted: open a game and tap “DLC and studio” to fill it in.</p>
-      <button class="sheetbtn" data-action="gstudiosteam" data-dev="${esc(dev)}">${K.icon("missing")}Search Steam for ${esc(dev)}</button>`;
+      <button class="sheetbtn" data-action="gstudiosteam" data-dev="${esc(dev)}">${K.icon("search")}Search Steam for ${esc(dev)}</button>`;
   }
   // 0.7.8: one version's own page: its progress, and links only where Saga knows it
   function openVersion(g, i) {
@@ -420,6 +421,7 @@
       case "gmvmore": ui.mvLim = (ui.mvLim || 12) + 12; Saga.render(); return true;
       case "gmore": ui.lim += 120; Saga.render(); return true;
       case "gadd": ui.res = []; ui.sq = ""; Saga.render(); setTimeout(() => { const i = document.querySelector("[data-gsq]"); if (i) i.focus(); }, 30); return true;
+      case "gfindq": ui.sq = ui.q.trim(); search(); return true;
       case "gsearch": { const i = document.querySelector("[data-gsq]"); ui.sq = i ? i.value : ui.sq; search(); return true; }
       case "gsearchclose": ui.res = null; ui.busy = false; Saga.render(); return true;
       case "gmanual": Saga.sheet(editHtml(G.blank({ title: ui.sq || "" }), true)); return true;

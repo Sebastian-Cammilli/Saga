@@ -265,11 +265,16 @@
         if (local && fileStamp(local) === st.local && (!srv || srv === st.server)) continue;
         if (!local && !srv) continue;
         await A.C.breathe(0);
-        const r = await http("POST", base + "/api/sync/file/" + n, { headers: Object.assign({ "Content-Type": "application/json", "X-Saga-Version": A.VERSION }, H), body: local || "" });
+        // 0.9.11: the first time this phone meets a website that has your settings, the phone's untouched defaults aren't
+        // sent: with nothing agreed yet the phone wins every conflict, and a new phone was undoing the website's choices
+        const first = n === "canonsync.json" && local && srv && !st.local && !st.server, body = first ? A.P_setup().withoutDefaults(local) : local || "";
+        const r = await http("POST", base + "/api/sync/file/" + n, { headers: Object.assign({ "Content-Type": "application/json", "X-Saga-Version": A.VERSION }, H), body });
         if (r.status !== 200) throw new Error(`${n}: ${webWhy(r)}`);
         const j = JSON.parse(r.body);
         sent++;
         if (j.text !== local) { applyWebFile(n, j.text); got++; changedHere.push(n); }
+        // a default the website didn't have either is back on the phone: the next sync sends it, with what's agreed now
+        if (first && A.P_setup().fillDefaults()) { A.db.flush(true); last[n] = { local: "", server: j.sha256 }; WS.set({ state: last }); continue; }
         last[n] = { local: fileStamp((n === "keys.json" ? keysText() : loadN(n)) || j.text), server: j.sha256 }; // what's on the phone now, as the phone wrote it
         WS.set({ state: last });
         if (v2 && j.rev != null && n !== "keys.json") await saveV2(n, j.rev);

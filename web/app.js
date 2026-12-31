@@ -135,6 +135,7 @@
   let P_settings$ = null;
   function P_settings() { return P_settings$ || (P_settings$ = SagaParts.settings(A_settings)); }
   const A_settings = ({
+    get P_setup() { return P_setup; },
     get render() { return render; },
     get diagHtml() { return diagHtml; },
     get backupSection() { return backupSection; },
@@ -165,10 +166,21 @@
     get aiReady() { return aiReady; }
   });
   function renderSettings(...a) { return P_settings().renderSettings(...a); }
+  // setup.js: the first screen on a new install
+  let P_setup$ = null;
+  function P_setup() { return P_setup$ || (P_setup$ = SagaParts.setup(A_setup)); }
+  const A_setup = ({
+    get db() { return db; }, get lib() { return lib; }, get games() { return games; }, get books() { return books; }, get Native() { return Native; },
+    get defaults() { return defaults; }, get esc() { return esc; }, get icon() { return icon; }, get render() { return render; }, get lsGet() { return lsGet; },
+    get lang() { return lang; }, get secOn() { return secOn; }, get SH() { return P_settings().SH; }, get prefsOut() { return prefsOut; },
+    get applyBackground() { return applyBackground; }, get dwReady() { return dwReady; },
+    get setFeature() { return (k, on) => BantaShell.setFeature(k, on); }, get setLang() { return l => BantaShell.setLang(l); }
+  });
   // foryou.js: what it uses from here, and what it gives back
   let P_foryou$ = null;
   function P_foryou() { return P_foryou$ || (P_foryou$ = SagaParts.foryou(A_foryou)); }
   const A_foryou = ({
+    get P_setup() { return P_setup; }, get logError() { return logError; }, get sheet() { return sheet; },
     get listsSection() { return listsSection; },
     get render() { return render; },
     get P_website() { return P_website; },
@@ -412,7 +424,7 @@
     get shortName() { return shortName; },
     get myServices() { return myServices; },
     get feat() { return P_settings().feat; },
-    get updateWidget() { return updateWidget; },
+    get updateWidget() { return updateWidget; }, get widgetSoon() { return widgetSoon; },
     get L() { return L; },
     get lib() { return lib; },
     get GC() { return GC; },
@@ -437,6 +449,7 @@
   let P_website$ = null;
   function P_website() { return P_website$ || (P_website$ = SagaParts.website(A_website)); }
   const A_website = ({
+    get P_setup() { return P_setup; },
     get libText() { return libText; },
     get C() { return C; },
     get VERSION() { return VERSION; },
@@ -491,7 +504,7 @@
   function undoChange(...a) { return P_website().undoChange(...a); }
   function syncWithWebServer(...a) { return P_website().syncWithWebServer(...a); }
   const C = window.Core;
-  const VERSION = "0.9.10";
+  const VERSION = "0.9.11";
   let dataVer = 0; // 0.8.1: bumped on every change of your data (memos key on it)
   const AUTO_SYNC_HOURS = 12;
   Object.assign(C.PROFILES, (window.CANONSYNC_PRESET || {}).traktProfiles || {});
@@ -725,6 +738,8 @@
     redirect: C.PROFILES[DEFAULT_PROFILE].redirect, gemini_model: "auto", threshold: "90", auto_sync: "1", claude_model: "auto", region: "IT", my_services: "Disney+, Netflix, Prime Video", vpn_countries: C.VPN_DEFAULT, claude_web: "1", home_calendar: "1", bg_enabled: "1", bg_hours: "12", bg_tv: "1",
   }, OWN.defaults || {});
   const PRESET = OWN.fill || {};
+  // 0.9.11: a new install (no file of ours at all, looked at before the defaults go in): Saga asks a few things first
+  const NEW_INSTALL = !Object.keys(db.settings).length && !["canonsync.json", "library.json", "games.json", "books.json"].some(n => Native.load(n));
   for (const [k, v] of Object.entries(defaults)) if (!db.has(k)) db.settings[k] = v;
   // 1.0–1.3 saved Google's retired default; let the app pick a live model instead.
   if (/^gemini-2\.5-flash/.test(db.settings.gemini_model || "")) db.settings.gemini_model = "auto";
@@ -816,6 +831,7 @@
     scan: '<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8M10 8v8M13 8v8M16 8v8"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
     library: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="m10 8.5 4.5 2.5-4.5 2.5zM7 21h10"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     upload: '<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
@@ -847,6 +863,7 @@
   }
   // ---- what's new: shown once after an update (never on a fresh install)
   const CHANGES = [
+    ["0.9.11", ["A new install starts with one short setup screen: language, country (taken from your phone, no longer always Italy), what you want to track, and whether you want notifications. Nothing is asked by the system on the first start any more, and Music starts off. If you already use Saga, nothing changes.", "Library, Anime, Games and Books: one search box instead of two. Typing finds what you have, and Enter or the search button looks everywhere for something to add. The numbers are a small line of text instead of boxes, and type, sort and Select open from one button, so the covers start much higher on a folded screen.", "Home: Edit Home at the bottom lets you hide parts and change their order (it goes to your website too). If one part of Home can't be shown, only that part is left out; before, one odd date took the whole screen down.", "Gemini key: a key Google turned down isn't given up on for good any more. Saga tries it again after an hour, then 6, then once a day. Spaces, quotes or a label pasted with the key are removed, a key that's cut short or belongs to another service is pointed out, and a new key is checked as soon as you paste it.", "Sync: the longest stop with a big library came just after a sync, while the widgets were updated. That's now done in small steps, and so is reading your watched episodes from Trakt.", "A new phone connected to a website that already has your data keeps the website's settings. Before, the new phone's untouched defaults replaced them.", "Canon on an opened Fold and on computers: the tabs no longer sit beside a big gap, and what you're missing comes first, with the tools behind Find more canon. The chosen tab stays in view on narrow screens."]],
     ["0.9.10", ["Website: a friend with an account could reach the owner's files and saved keys by having the website call itself. That's closed, on Tailscale and on the public address. Only the owner's website can use a local AI server now.", "Website: everyone signs in, through Tailscale too. Before, any login on your Tailscale network was taken for the owner. If your phone syncs without a sync key, it asks for one now.", "Website: guessing passwords can't be stretched by inventing addresses: 5 tries per address and 10 per account in 15 minutes.", "Website: a new password signs that person out everywhere and makes a new sync key. Everyone signs in once more after this update.", "Website: updates from GitHub are applied only when they're signed with Saga's key; otherwise nothing changes.", "Version numbers past 0.9.9 install over the older app, and screens downloaded for an older version are deleted after a newer app is installed."]],
     ["0.9.9", ["Smoother sync: a large answer from Trakt or IMDb (a big account's watched shows can be 10 MB and more) now comes over from the phone in small pieces with pauses in between, so the screen keeps redrawing instead of freezing until it has all arrived. If the screen still pauses, the report now says whether a big answer was being received or read, and from where, even when the label on screen belonged to the other side of the sync.", "Your website follows Saga to its new home on GitHub: when the Pi updates itself (every 6 hours, update.sh or the Update button), a copy installed from the old repository is moved to github.com/Sebastian-Cammilli/Saga first.", "The release radar is read every 6 hours and right after each sync (it was once a day), so new dates from the agents show up sooner. Your website reads the same sheet as the phone: the link that last worked goes along with your other settings."]],
     ["0.9.8", ["A Gemini key that Google turns down is now remembered on the phone (only a fingerprint of it, never the key). Saga stops trying it on its own: the automatic game details skip it, and AI steps go straight to copy and paste instead of failing first. Settings shows a note under the key. Pasting a new key, or Test Gemini key working, clears it."]],
@@ -1176,7 +1193,7 @@
   const where = () => { try { return ui.sec + (ui.sec === "watch" ? "/" + ui.tab : ""); } catch (e) { return ""; } };
   // 0.9.8: the Gemini key, unless Google already turned it down (core.js geminiKeyRejected): then AI steps go straight
   // to copy and paste instead of failing first, until the key changes or Settings › Test key passes
-  const gemKey = () => { const k = db.get("gemini_key", ""); return k && !(C.geminiKeyRejected && C.geminiKeyRejected(k)) ? k : ""; };
+  const gemKey = () => { const k = C.cleanGeminiKey(db.get("gemini_key", "")); return k && !(C.geminiKeyRejected && C.geminiKeyRejected(k)) ? k : ""; };
   function logError(kind, msg) {
     try {
       const l = errLog(), text = String(msg || "").slice(0, 400), last = l[l.length - 1];
@@ -1208,13 +1225,26 @@
     }
   }
 
+  // what a settings field holds; a pasted Gemini key without the quotes, spaces or label that came along
+  const settingValue = el => (el.type === "checkbox" ? (el.checked ? "1" : "0") : el.dataset.setting === "gemini_key" ? C.cleanGeminiKey(el.value) : el.value.trim());
   function commitFields() {
     document.querySelectorAll("[data-setting]").forEach(el => {
-      const v = el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value.trim();
+      const v = settingValue(el);
       if (db.get(el.dataset.setting, null) !== v) db.set(el.dataset.setting, v);
     });
   }
 
+  // Test Gemini key, and by itself when a new key is pasted
+  function testGeminiKey() {
+    return runJob("Gemini test", async p => {
+      p(0.3, "Asking Google…");
+      try {
+        const r = await C.testGemini(Native.http, db.get("gemini_key"), db.get("gemini_model") || "auto");
+        db.set("gemini_test", `OK: ${r.model} answered (${r.models} usable models).`);
+        return "Gemini key works";
+      } catch (e) { db.set("gemini_test", e.message); throw e; }
+    });
+  }
   const QUIET_JOBS = new Set(["Gemini test", "Sign-in", "Import"]);
   async function runJob(name, fn) {
     if (ui.job) { toast(`${ui.job} is still running`); return; }
@@ -1875,9 +1905,11 @@
     const m = mvState(), via = hasGemini && !P_watchtab().aiManual() ? "auto" : "app";
     const step = (n, k, title, sub, done) => `<button class="tool step${done ? " done" : ""}" data-action="mv" data-k="${k}" data-via="${via}" ${ui.job ? "disabled" : ""}>
         <span class="tool-ic">${done ? icon("check") : `<b>${n}</b>`}</span><span class="grow"><b>${title}</b><small>${sub}</small></span>${icon("chev")}</button>`;
-    return `<section>
-        <div class="sechead"><h2 style="margin:0">Find more canon</h2>
+    // 0.9.11: what you're missing first; the tools that look for more are one line until you open them
+    const toolsOpen = ui.canonTools != null ? ui.canonTools : !!(ui.gemFail || ui.mvOpen || (ui.job && /scan|multiverse/i.test(ui.job)) || !status().length);
+    return `<section class="wide canontools"><div class="sechead"><button class="foldbtn grow" data-action="canontools" aria-expanded="${toolsOpen}"><h2 style="margin:0">Find more canon</h2>${icon(toolsOpen ? "up" : "down")}</button>
           <button class="iconbtn" data-action="copy" aria-label="Copy missing list">${icon("copy")}</button></div>
+        <div class="canonbody" ${toolsOpen ? "" : "hidden"}>
         ${!P_settings().feat("gemini") ? `<p class="muted small" style="margin-top:0">TMDB collections find the other films of a series you've started. For whole multiverses (films, series, specials and games) switch on the AI tools in Settings › Features: they use Gemini, through its app or your API key.</p>
           <button class="btn small" data-action="tab" data-tab="settings" data-scroll="features">Settings › Features</button>` : ""}
         <p class="muted small" style="margin-top:0" ${P_settings().feat("gemini") ? "" : "hidden"}>Two steps with ${hasGemini ? "Gemini (your API key)" : "the Gemini app (copy and paste)"}: first every title you've seen or listed is grouped into its multiverse, then each multiverse is searched for the films, series, specials and games you're missing.</p>
@@ -1897,7 +1929,7 @@
           ${ui.job && /scan|multiverse/i.test(ui.job) ? `<button class="btn small" data-action="stopjob">Stop after this batch</button>` : ""}</div>
         ${scanLine("claude", "Claude")}
         ${ui.gemFail ? `<div class="callout" role="status"><b>The Gemini API didn't finish.</b><span class="small muted">${esc(ui.gemFail)}</span>
-          <div class="row wrap"><button class="btn primary small" data-action="mv" data-k="${esc(ui.gemFailKind || "group")}" data-via="app" ${ui.job ? "disabled" : ""}>Continue in the Gemini app</button><button class="btn quiet small" data-action="gemfailx">Dismiss</button></div></div>` : ""}
+          <div class="row wrap"><button class="btn primary small" data-action="mv" data-k="${esc(ui.gemFailKind || "group")}" data-via="app" ${ui.job ? "disabled" : ""}>Continue in the Gemini app</button><button class="btn quiet small" data-action="gemfailx">Dismiss</button></div></div>` : ""}</div>
       </section>
       ${P_settings().feat("gemini") ? gappSection() : ""}
       <section>
@@ -2128,7 +2160,7 @@
     const mine = lib.all().filter(it => L.norm(it.title).includes(q)).slice(0, 20);
     // 0.7.0: also people (the cast and who directed or created what's in your library), episodes by name, and music
     const extra = searchExtra(q);
-    const online = `<div class="row wrap" style="margin-top:14px"><button class="btn small" data-action="searchweb" data-v="watch">${icon("missing")}Films & series online</button>${secOn("games") ? `<button class="btn small" data-action="searchweb" data-v="games">Steam</button>` : ""}${secOn("books") ? `<button class="btn small" data-action="searchweb" data-v="books">Books online</button>` : ""}</div>`;
+    const online = `<div class="row wrap" style="margin-top:14px"><button class="btn small" data-action="searchweb" data-v="watch">${icon("search")}Films & series online</button>${secOn("games") ? `<button class="btn small" data-action="searchweb" data-v="games">Steam</button>` : ""}${secOn("books") ? `<button class="btn small" data-action="searchweb" data-v="books">Books online</button>` : ""}</div>`;
     if (!res.length && !mine.length && !extra.html) return `<p class="muted">Nothing in your lists.</p>${online}`;
     // 0.6.2: grouped by tab; films and series get a one-tap Watched / next episode
     const quick = it => { if (it.type === "show") { const n = lib.nextEp(it); return n && !n.upcoming ? `<button class="btn quiet small" data-action="libnext" data-id="${esc(it.id)}" data-s="${n.s}" data-e="${n.e}">${icon("check")}S${n.s} E${n.e}</button>` : ""; }
@@ -2737,7 +2769,7 @@
     webSyncSoon();
     clearTimeout(changeTimer);
     const run = () => { if (ui.job) { changeTimer = setTimeout(run, 20000); return; } // not in the middle of a sync
-      statusSoon().catch(() => {}).then(() => { try { updateWidget(); } catch (e) { /* optional */ } try { backupToFile(false).catch(() => {}); } catch (e) { /* next time */ } }); };
+      statusSoon().catch(() => {}).then(() => { widgetSoon(); try { backupToFile(false).catch(() => {}); } catch (e) { /* next time */ } }); };
     changeTimer = setTimeout(run, 20000);
   }
   // ---- Your lists: films, series, games and books together; plus smart lists that fill themselves
@@ -2939,8 +2971,21 @@
     const v = activity0(); actMemo = { k, v, at: Date.now() }; return v;
   }
   function activity0() {
-    return Activity.build({ library: lib, games: secOn("games") ? games : null, books: secOn("books") ? books : null, readsOf: BC.readsOf, gameCover: GC.COVER,
-      stories: secOn("timeline") ? Kit.mods.timeline.recent(99999) : null });
+    return Activity.build(actSrc());
+  }
+  const actSrc = () => ({ library: lib, games: secOn("games") ? games : null, books: secOn("books") ? books : null, readsOf: BC.readsOf, gameCover: GC.COVER,
+    stories: secOn("timeline") ? Kit.mods.timeline.recent(99999) : null });
+  // 0.9.11: the widgets after a sync or a change: the history they count from is worked out in slices first (it was the
+  // longest stop left after a sync), then the widgets are written
+  async function widgetSoon() {
+    try {
+      if (P_settings().feat("widget") && P_settings().SH.native() && !activityReady()) {
+        const k = actKey(), v = await Activity.buildAsync(actSrc(), () => C.breathe(0));
+        if (actKey() === k) actMemo = { k, v, at: Date.now() }; // changed meanwhile: the usual way works it out again
+        await C.breathe(16);
+      }
+      updateWidget();
+    } catch (e) { logError("widget", e.message); }
   }
   const openAttrs = e => e.app === "watch" ? `data-action="libopen" data-id="${esc(e.id)}"` : e.app === "games" ? `data-action="gopen" data-id="${esc(e.id)}"` : e.app === "books" ? `data-action="bopen" data-id="${esc(e.id)}"` : "";
   function yearCounts(year) {
@@ -3396,7 +3441,7 @@
     if (ui.sec === "settings" && (ui.setGroup || ui.setQ)) { ui.setGroup = ""; ui.setQ = ""; render(); return true; }
     // a search or filter in progress: Back clears it first
     const gm = Kit.mods.games && Kit.mods.games.ui, bm = Kit.mods.books && Kit.mods.books.ui;
-    if (ui.sec === "watch" && (ui.libRes || ui.libBusy || ui.libQ || ui.libFilterQ)) { ui.libRes = null; ui.libBusy = false; ui.libQ = ""; ui.libFilterQ = ""; render(); return true; }
+    if (ui.sec === "watch" && (ui.libRes || ui.libBusy || ui.libQ)) { ui.libRes = null; ui.libBusy = false; ui.libQ = ""; render(); return true; }
     if (ui.sec === "games" && gm && (gm.res || gm.busy || gm.q)) { gm.res = null; gm.busy = false; gm.q = ""; gm.sq = ""; render(); return true; }
     if (ui.sec === "books" && bm && (bm.res || bm.busy || bm.q)) { bm.res = null; bm.busy = false; bm.q = ""; bm.sq = ""; render(); return true; }
     if (ui.sel) { ui.sel = null; render(); return true; }
@@ -3707,6 +3752,11 @@
       case "rechide": { const h = P_foryou().recsHidden(); h.add(el.dataset.k); db.set("recs_hide", JSON.stringify([...h].slice(-500))); render(); toast("Won't suggest it again", () => { const h2 = P_foryou().recsHidden(); h2.delete(el.dataset.k); db.set("recs_hide", JSON.stringify([...h2])); render(); }); break; }
       case "updget": Native.openUrl(updateUrl()); break;
       case "updhide": db.set("upd_hide", db.get("upd_ver", "")); render(); break;
+      case "setupdone": case "setupnotif": P_setup().act(a, el); break;
+      case "homeedit": case "homemove": P_foryou().homeAct(a, el); break;
+      case "canontools": ui.canonTools = el.getAttribute("aria-expanded") !== "true"; render(); break;
+      case "libpanel": ui.libPanel = !ui.libPanel; render(); break;
+      case "libonline": ui.libQ = el.dataset.q || ui.libQ; libSearch(); break;
       case "webupdhide": P_website().WS.set({ hide: P_website().WS.get().ver || "" }); render(); break;
       case "webupdate": webUpdate(); break;
       case "undo": { const f = undoFn; undoFn = null; $("#toast").classList.remove("show"); if (f) { try { f(); } catch (e) { logError("undo", e.message); } } break; }
@@ -3897,15 +3947,7 @@
         break;
       case "authorize": authorize(); break;
       case "testgemini":
-        commitFields();
-        runJob("Gemini test", async p => {
-          p(0.3, "Asking Google…");
-          try {
-            const r = await C.testGemini(Native.http, db.get("gemini_key"), db.get("gemini_model") || "auto");
-            db.set("gemini_test", `OK: ${r.model} answered (${r.models} usable models).`);
-            return "Gemini key works";
-          } catch (e) { db.set("gemini_test", e.message); throw e; }
-        });
+        commitFields(); testGeminiKey();
         break;
       case "copyreport": Native.copy(ui.report); toast("Report copied"); break;
       case "copystalls": Native.copy(`Saga ${VERSION}: ${ui.stalls}`); toast("Copied"); break;
@@ -3947,7 +3989,7 @@
       if (key === "missingQ") $("#missingList").innerHTML = listHtml();
       if (key === "allQ" && $("#allRes")) $("#allRes").innerHTML = searchResults();
       if (key === "cmpQ") { ui.cmpLimit = 150; $("#cmpList").innerHTML = renderCompareList(); }
-      if (key === "libFilterQ") { ui.libLimit = 150; render(); }
+      if (key === "libQ" && !(ui.libRes && ui.libQ.trim())) { ui.libRes = null; ui.libLimit = 150; render(); }
       if (key === "setq") { ui.setQ = el.value; clearTimeout(ui.setQT); ui.setQT = setTimeout(() => { render(); const q = $("#setQ"); if (q) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) { /* not a text field */ } } }, 180); }
       if (key === "lookupq") { ui.lookupQ = el.value; render(); }
     }, 150);
@@ -3974,7 +4016,8 @@
     liveT = setTimeout(() => {
       if (el.value.trim() !== v) return;
       for (const m of Object.values(Kit.mods)) if (m.enter && m.enter(el)) return;
-      if (el.dataset.input === "libQ") { ui.libQ = el.value; libSearch(); }
+      // 0.9.11: the library's box filters what you have; it looks online by itself only when nothing of yours matches
+      if (el.dataset.input === "libQ") { const now = document.querySelector('#view [data-input="libQ"]'); if (!now || now.value.trim() !== v) return; ui.libQ = v; if (ui.libRes || !document.querySelector("#view .grid .tile")) libSearch(); }
     }, 650);
   });
   try {
@@ -3997,6 +4040,7 @@
     if (e.target && e.target.dataset && e.target.dataset.rmv != null) { const x = remakeVerdicts[+e.target.dataset.rmv]; if (x) { x.on = e.target.checked; const b = document.querySelector('[data-action="rmvapply"]'); if (b) b.innerHTML = `${icon("check")}Apply ${fmt(remakeVerdicts.filter(y => y.on).length)}`; } return; }
     if (e.target && e.target.dataset && e.target.dataset.aisort != null) { const x = aiSortProps[+e.target.dataset.aisort]; if (x) { x.on = e.target.checked; const b = document.querySelector('[data-action="aisortapply"]'); if (b) b.innerHTML = `${icon("check")}Apply ${fmt(aiSortProps.filter(y => y.on).length)}`; } return; }
     const el = e.target;
+    if (P_setup().change(el)) return;
     for (const m of Object.values(Kit.mods)) if (m.change && m.change(el)) return;
     if (el.dataset && el.dataset.libsort) { ui.libSort = el.value; render(); return; }
     if (el.dataset && el.dataset.libtype) { ui.libType = el.value; render(); return; }
@@ -4014,8 +4058,10 @@
     }
     if (!el.dataset || !el.dataset.setting) return;
     const k = el.dataset.setting;
-    const v = el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value.trim();
+    const v = settingValue(el), was = db.get(k, "");
     db.set(k, v);
+    if (k === "region") P_setup().regionTo(v);
+    if (k === "gemini_key" && v !== was) { db.set("gemini_test", ""); if (v && !ui.job) testGeminiKey(); else render(); }
     if (k === "profile") {
       const p = C.PROFILES[v];
       if (p) { db.set("client_id", p.client_id); db.set("redirect", p.redirect); }
@@ -4027,7 +4073,7 @@
     if (k === "ai_preset" || k === "ai_key" || k === "ai_base" || k === "ai_model") render(); // the key field and scan button follow the chosen service
     if (k.startsWith("bg_")) {
       applyBackground();
-      if (k === "bg_enabled" && v === "1") Native.requestNotifications();
+      if (k === "bg_enabled") { if (v === "1") { Native.requestNotifications(); db.set("notif_asked", "1"); } if (P_setup().isNew()) P_setup().put({ notif: 1 }); }
       render();
     }
     db.flush();
@@ -4182,6 +4228,7 @@
   };
   migrate().catch(e => console.error(e));
   // 0.6.9.6: settings kept with the rest (sections, language, look); on the website, the keys the phone sent
+  if (NEW_INSTALL) try { P_setup().begin(OWN.defaults || {}); } catch (e) { logError("setup", e.message); }
   try { if (window.__sagaWeb) keysIn(Native.load("keys.json")); if (prefsIn()) render(); } catch (e) { logError("settings", e.message); }
   // 0.7.9: your games list's series put back where earlier versions moved them, then every other game sorted by its
   // name into your series, and copies of the same game merged (once, on the phone: your list ships only with your app)
@@ -4278,7 +4325,8 @@
   });
   if (window.__sagaWeb && window.__sagaWeb.ready) window.__sagaWeb.ready.then(m => behindCheck(m)).catch(() => {});
   setTimeout(() => { fillImages().catch(() => {}); if (secOn("games")) GC.linkSteam(games, Saga.http, 40, 700).then(n => { if (n) { games.save(); if (!document.querySelector("#overlay .sheet")) render(); } }).catch(() => {}); }, 2500);
-  if (db.get("bg_enabled", "1") === "1" && !db.get("notif_asked")) { Native.requestNotifications(); db.set("notif_asked", "1"); }
+  // a new install is asked on its setup screen or with a card on Home, never by a system question out of nowhere
+  if (db.get("bg_enabled", "1") === "1" && !db.get("notif_asked") && !P_setup().isNew()) { Native.requestNotifications(); db.set("notif_asked", "1"); }
   const last = parseFloat(db.get("last_sync", "0")) || 0;
   const hasSources = db.get("username") || db.get("imdb_user") || db.get("canon_urls") || db.get("imdb_lists");
   if (db.get("auto_sync") === "1" && hasSources && Date.now() / 1000 - last > AUTO_SYNC_HOURS * 3600) { db.set("sync_open", "0"); doSync(); db.set("sync_open", "1"); }

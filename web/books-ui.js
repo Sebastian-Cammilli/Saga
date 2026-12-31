@@ -77,34 +77,35 @@
     if (!lb.books.length) {
       return `<div class="empty2"><div class="kicker">Books</div><h2>Your reading, all in one place</h2>
         <p>Search by title, author or ISBN, scan a barcode, or bring your books from Goodreads, StoryGraph, LibraryThing, Libib, BookWyrm or BookCheck.</p>
-        <div class="row wrap" style="justify-content:center"><button class="btn primary" data-action="bfind">${K.icon("missing")}Find a book</button>
+        <div class="row wrap" style="justify-content:center"><button class="btn primary" data-action="bfind">${K.icon("search")}Find a book</button>
         <button class="btn" data-action="bscan">${K.icon("scan")}Scan</button><button class="btn" data-action="go" data-sec="settings" data-scroll="importhub">${K.icon("upload")}Import</button></div></div>`;
     }
     const reading = lb.books.filter(b => b.status === "reading" && !B.isManga(b));
     const tabs = [["shelf", "Shelf"], ["manga", "Manga"], ["authors", "Authors"], ["series", "Series"], ["stats", "Stats"]];
     let body = "";
-    if (ui.view === "shelf") body = strip() + renderShelf(false);
-    else if (ui.view === "manga") body = strip() + renderShelf(true);
+    if (ui.view === "shelf") body = renderShelf(false);
+    else if (ui.view === "manga") body = renderShelf(true);
     else if (ui.view === "authors") body = renderAuthors();
     else if (ui.view === "series") body = renderSeries();
     else body = renderStats() + formatCards();
-    return `${timerBar()}${reading.length && ui.view === "shelf" && ui.f === "all" && !ui.q ? `<section>${K.head("Reading now", "", reading.length)}${K.rail(reading.map(tileOf))}</section>` : ""}
-      <div class="subnav">${tabs.map(([k, l]) => `<button data-action="bview" data-v="${k}" ${ui.view === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>${body}`;
+    return `${timerBar()}<div class="subnav">${tabs.map(([k, l]) => `<button data-action="bview" data-v="${k}" ${ui.view === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>${reading.length && ui.view === "shelf" && ui.f === "all" && !ui.q ? `<section>${K.head("Reading now", "", reading.length)}${K.rail(reading.map(tileOf))}</section>` : ""}${body}`;
   }
   function renderShelf(manga) {
     const lb = lib(), q = B.norm(ui.q);
     const pool = lb.books.filter(b => B.isManga(b) === manga);
-    if (manga && !pool.length) return `<div class="toolbar"><input type="search" data-input="bsq" data-bsq="1" data-manga="1" value="${esc(ui.sq)}" placeholder="Search manga on MyAnimeList" autocomplete="off" enterkeyhint="search"><button class="btn primary" data-action="bsearch" data-manga="1" aria-label="Search">${K.icon("missing")}</button></div>
+    if (manga && !pool.length) return `<div class="toolbar"><input type="search" data-input="bsq" data-bsq="1" data-manga="1" value="${esc(ui.sq)}" placeholder="Search manga on MyAnimeList" autocomplete="off" enterkeyhint="search"><button class="btn primary" data-action="bsearch" data-manga="1" aria-label="Search">${K.icon("search")}</button></div>
       <div class="empty2"><div class="kicker">Manga</div><h2>Your manga, separately</h2><p>Search MyAnimeList above, track chapters and volumes, or import your MyAnimeList manga list. Books from Star Comics, J-POP, Planet Manga and other manga publishers land here by themselves.</p></div>`;
     const counts = { all: pool.length }; for (const b of pool) counts[b.status] = (counts[b.status] || 0) + 1;
     let list = pool.filter(b => (ui.f === "all" || b.status === ui.f) && (!q || B.norm([b.title, b.authors.join(" "), b.series, b.categories.join(" ")].join(" ")).includes(q)));
     const by = { recent: (a, b) => Math.max(b.finished || 0, b.started || 0, b.added || 0) - Math.max(a.finished || 0, a.started || 0, a.added || 0), title: (a, b) => a.title.localeCompare(b.title),
       author: (a, b) => (a.authors[0] || "").localeCompare(b.authors[0] || "") || (a.series || "").localeCompare(b.series || "") || (a.seriesNum || 0) - (b.seriesNum || 0), rating: (a, b) => b.rating - a.rating };
     list = list.sort(by[ui.sort] || by.recent);
-    return `<div class="toolbar"><input type="search" data-input="bq" data-bq="1" value="${esc(ui.q)}" placeholder="Filter by title, author, series, genre" autocomplete="off">
+    return `<div class="toolbar"><input type="search" data-input="bq" data-bq="1" value="${esc(ui.q)}" placeholder="Title, author, series, genre" autocomplete="off">
         <select data-bsort="1" aria-label="Sort">${[["recent", "Recent"], ["title", "Title"], ["author", "Author"], ["rating", "Rating"]].map(([k, l]) => `<option value="${k}" ${ui.sort === k ? "selected" : ""}>${l}</option>`).join("")}</select>
         <button class="iconbtn" data-action="bfind" ${manga ? 'data-manga="1"' : ""} aria-label="${manga ? "Find a manga" : "Find a book"}">${K.icon("plus")}</button></div>
+      ${strip()}
       <div class="chips" style="margin-bottom:14px">${[["all", "All"], ["reading", "Reading"], ["paused", "Paused"], ["want", "Want to read"], ["read", "Read"], ["dnf", "Did not finish"]].map(([k, l]) => `<button class="chip" data-action="bfilter" data-v="${k}" aria-pressed="${ui.f === k}">${l} <span class="muted">${counts[k] || 0}</span></button>`).join("")}</div>
+      ${ui.q.trim().length > 1 ? `<button class="btn block findmore" data-action="bfindq" ${manga ? 'data-manga="1"' : ""} data-q="${esc(ui.q.trim())}">${K.icon("search")}<span class="ell">Look everywhere: “${esc(ui.q.trim())}”</span></button>` : ""}
       ${list.length ? K.grid(list.slice(0, ui.lim).map(tileOf)) : `<p class="muted">Nothing matches.</p>`}
       ${list.length > ui.lim ? `<button class="btn block" style="margin-top:16px" data-action="bmore">Show more (${list.length - ui.lim})</button>` : ""}`;
   }
@@ -145,7 +146,7 @@
   }
   function renderFind() {
     return `<div class="toolbar"><input type="search" data-input="bsq" data-bsq="1" value="${esc(ui.sq)}" placeholder="${ui.mangaSearch ? "Search manga on MyAnimeList" : "Title, author or ISBN"}" autocomplete="off" enterkeyhint="search">
-        <button class="btn primary" data-action="bsearch" aria-label="Search">${K.icon("missing")}</button><button class="iconbtn" data-action="bscan" aria-label="Scan a barcode">${K.icon("scan")}</button></div>
+        <button class="btn primary" data-action="bsearch" aria-label="Search">${K.icon("search")}</button><button class="iconbtn" data-action="bscan" aria-label="Scan a barcode">${K.icon("scan")}</button></div>
       <div class="sechead"><h2>${ui.busy ? "Searching…" : ui.res && ui.res.length ? `${ui.res.length} found` : "Find a book"}</h2><button class="btn quiet small" data-action="bfindclose">Back</button></div>
       ${ui.busy ? "" : K.grid((ui.res || []).map((r, i) => `<div class="tile">${K.poster({ title: r.title, img: (r.cover || "").replace(/^http:/, "https:"), kind: "book", badge: lib().find(r) ? "In your books" : "", attrs: `data-action="bpeek" data-i="${i}"` })}<div class="cap">${esc(r.title)}</div><div class="cap2">${esc((r.authors || [])[0] || "")}${r.published ? " · " + esc(String(r.published).slice(0, 4)) : ""}</div></div>`))}
       <button class="btn block" style="margin-top:16px" data-action="bmanual">${K.icon("plus")}Add a book by hand</button>`;
@@ -271,7 +272,7 @@
       case "bfilter": ui.f = el.dataset.v; ui.lim = 120; Saga.render(); return true;
       case "bmore": ui.lim += 120; Saga.render(); return true;
       case "bfind": ui.mangaSearch = !!el.dataset.manga; ui.res = []; Saga.render(); setTimeout(() => { const i = document.querySelector("[data-bsq]"); if (i) i.focus(); }, 30); return true;
-      case "bfindq": ui.sq = el.dataset.q; Saga.close(); find(); return true;
+      case "bfindq": ui.mangaSearch = !!el.dataset.manga; ui.sq = el.dataset.q; Saga.close(); find(); return true;
       case "bsearch": { const i = document.querySelector("[data-bsq]"); if (i) ui.sq = i.value; if (el.dataset && el.dataset.manga) ui.mangaSearch = true; find(); return true; }
       case "bch": if (b) { B.setChapter(b, (b.chapter || 0) + 1); save(); open(b.id); Saga.render(); } return true;
       case "bfindclose": ui.mangaSearch = false; ui.res = null; ui.busy = false; Saga.render(); return true;
