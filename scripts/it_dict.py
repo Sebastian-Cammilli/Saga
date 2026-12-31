@@ -986,3 +986,5 @@ D.update({
   "Oldest": "Più vecchi", "Newest": "Più nuovi", "Paused": "In pausa", "read": "letti", "reading": "in lettura", "owned, unplayed": "posseduti, mai giocati",
 })
 P += [(r"(\d{4}(?:-(?:\d{4})?)?) · Series", "$1 · Serie"), (r"(\d{4}) · Film", "$1 · Film"), (r"(S\d+ E\d+ · .+) · (\d+) aired to watch", "$1 · $2 da vedere")]
+D.update({"On pace.": "In linea con l'obiettivo."})
+P += [(r"(\d+) books ahead of pace\.", "$1 libri in anticipo sull'obiettivo."), (r"(\d+) books behind\.", "$1 libri in ritardo."), (r"(\d+) books behind\. About one a week gets you there\.", "$1 libri in ritardo. Ne basta circa uno a settimana."), (r"(\d+) books behind\. About (\d+) a week gets you there\.", "$1 libri in ritardo. Ne servono circa $2 a settimana.")]

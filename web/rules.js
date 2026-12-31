@@ -202,6 +202,8 @@
   const ov = document.getElementById("overlay");
   const onOverlay = () => {
     const sh = document.querySelector("#overlay .sheet");
+    // 0.9.11: every sheet has a visible way out (added again when a sheet draws itself anew)
+    if (sh && !sh.querySelector(":scope > .sheetx")) sh.insertAdjacentHTML("afterbegin", `<button class="sheetx" data-action="close" aria-label="${A.lang && A.lang() === "it" ? "Chiudi" : "Close"}">${A.icon ? A.icon("x") : "×"}</button>`);
     if (sh && sh !== shown) {
       if (!shown) lastFocus = lastOutside;
       shown = sh;

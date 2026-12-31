@@ -1563,7 +1563,8 @@ window.BANTA_IT = {
 "Paused": "In pausa",
 "read": "letti",
 "reading": "in lettura",
-"owned, unplayed": "posseduti, mai giocati"
+"owned, unplayed": "posseduti, mai giocati",
+"On pace.": "In linea con l'obiettivo."
 };
 window.BANTA_IT_PAT = [
 [
@@ -3033,5 +3034,21 @@ window.BANTA_IT_PAT = [
 [
 "(S\\d+ E\\d+ · .+) · (\\d+) aired to watch",
 "$1 · $2 da vedere"
+],
+[
+"(\\d+) books ahead of pace\\.",
+"$1 libri in anticipo sull'obiettivo."
+],
+[
+"(\\d+) books behind\\.",
+"$1 libri in ritardo."
+],
+[
+"(\\d+) books behind\\. About one a week gets you there\\.",
+"$1 libri in ritardo. Ne basta circa uno a settimana."
+],
+[
+"(\\d+) books behind\\. About (\\d+) a week gets you there\\.",
+"$1 libri in ritardo. Ne servono circa $2 a settimana."
 ]
 ];

@@ -110,6 +110,15 @@ let site = null;
   msg = await sync(); ok(/nothing to do/.test(msg), "then both agree: " + msg);
   await p.evaluate(() => { __app.db.set("region", "ES"); __app.db.flush(true); }); await sync(); ok(onSite().region === "ES", "a change made on the phone still goes to the website");
   st = await p.evaluate(() => { try { return (JSON.parse(localStorage.getItem("saga_errors") || localStorage.getItem("errlog") || "[]")).map(x => x.m).filter(x => /disagreed/.test(x)); } catch (e) { return []; } }); ok(!st.length && !p.errs.length, "no disagreement on the way " + p.errs.join());
+  // sheets have a way out, sections their own colour, and the canon worked out in the background is kept
+  st = await p.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms)), a = window.__app, css = (e, k) => getComputedStyle(e).getPropertyValue(k).trim(), out = {};
+    for (const s of ["library", "games"]) { a.go(s); await w(60); out[s] = css(document.body, "--action") === css(document.body, "--accent") ? css(document.body, "--action") : "differs"; }
+    a.go("library"); a.openLib(a.lib.all()[0].id); await w(150);
+    const x = document.querySelector("#overlay .sheet > .sheetx"), r = x.getBoundingClientRect(); out.x = r.width >= 40 && r.top >= 0 && r.right <= innerWidth;
+    out.r = [r.width, r.top, r.right, innerWidth].map(Math.round); x.click(); await w(400); out.closed = !document.querySelector("#overlay .sheet"); return out; });
+  ok(st.x && st.closed, "a title's sheet has a visible close button that closes it " + JSON.stringify(st));
+  ok(st.library !== "differs" && st.games !== "differs" && st.library !== st.games, "buttons take the colour of their section: " + JSON.stringify(st));
   await p.context().close();
   console.log("ALL OK"); site.kill(); await b.close(); srv.close(); process.exit(0);
 })().catch(e => { console.error(e); if (site) site.kill(); process.exit(1); });

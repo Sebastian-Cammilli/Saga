@@ -49,7 +49,7 @@
     if (t && t.id === b.id) return `<div class="row" style="margin:0 0 8px;gap:6px;flex-wrap:wrap"><span class="small grow">Reading timer on since ${esc(clock(t.t))} · ${thm(tmins(t))}</span><button class="btn primary small" data-action="btimerstop">Stop</button><button class="btn quiet small" data-action="btimercancel">Cancel</button></div>`;
     if (b.status !== "reading") return "";
     const other = t && lib().get(t.id), m = B.minPerPage(lib().books, b.id);
-    return `<div class="row" style="margin:0 0 8px;gap:6px;flex-wrap:wrap"><button class="btn small" data-action="btimerstart">${K.icon("plus")}Start a reading timer</button><span class="small muted grow">${other ? `The timer for ${esc(other.title)} is on: starting this one stops it first` : m ? `You read about ${m.mpp} min a page (${m.sessions} timed sessions${m.own ? " of this book" : ""})` : "Time 3 sessions and Saga learns how fast you read"}</span></div>`;
+    return `<div class="row" style="margin:0 0 8px;gap:6px;flex-wrap:wrap"><button class="btn small" data-action="btimerstart">${K.icon("plus")}Start a reading timer</button><span class="small muted grow" style="flex-basis:200px">${other ? `The timer for ${esc(other.title)} is on: starting this one stops it first` : m ? `You read about ${m.mpp} min a page (${m.sessions} timed sessions${m.own ? " of this book" : ""})` : "Time 3 sessions and Saga learns how fast you read"}</span></div>`;
   }
   // 0.9.3: minutes you typed replace the timer's (a timer left running overnight)
   function saveTimer(b, page, now = Date.now(), typed = 0) { // eslint-disable-line no-param-reassign
@@ -138,7 +138,7 @@
     const lb = lib(), s = B.stats(lb), max = Math.max(1, ...s.months);
     const MON = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
     return `<section><div class="kicker">${s.year}</div><div class="bigstat">${s.readYear}</div><div class="muted">books read${s.goal ? ` of ${s.goal}` : ""} · ${s.pagesYear.toLocaleString()} pages</div>
-        ${s.pace ? `<p class="small" style="margin-top:8px">${s.pace.reached ? "Goal reached." : s.pace.ahead >= 0 ? `${s.pace.ahead.toFixed(1)} books ahead of pace.` : `${(-s.pace.ahead).toFixed(1)} books behind: about ${s.pace.perWeek.toFixed(1)} a week to catch up.`}</p>` : ""}
+        ${s.pace ? `<p class="small" style="margin-top:8px">${s.pace.reached ? "Goal reached." : s.pace.ahead >= 0.5 ? `${Math.round(s.pace.ahead)} books ahead of pace.` : s.pace.ahead > -0.5 ? "On pace." : `${Math.round(-s.pace.ahead)} books behind.${s.pace.perWeek <= 7 ? ` About ${s.pace.perWeek < 1 ? "one" : Math.ceil(s.pace.perWeek)} a week gets you there.` : ""}`}</p>` : ""}
         <div class="row" style="margin-top:10px"><label class="field grow" style="margin:0"><span>Goal for ${s.year}</span><input type="number" inputmode="numeric" data-bgoal="1" value="${s.goal || ""}" placeholder="books"></label></div></section>
       <section class="card"><div class="months">${s.months.map(n => `<i style="height:${Math.round(n / max * 100)}%" title="${n}"></i>`).join("")}</div><div class="months" style="height:auto">${MON.map(m => `<span>${m}</span>`).join("")}</div></section>
       <div class="stat3"><div><b>${s.totalRead}</b><span>read in all</span></div><div><b>${s.daysPerBook || "–"}</b><span>days per book</span></div><div><b>${s.avgRating ? s.avgRating.toFixed(1) : "–"}</b><span>average stars</span></div></div>
